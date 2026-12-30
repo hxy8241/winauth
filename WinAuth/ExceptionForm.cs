@@ -83,6 +83,9 @@ namespace WinAuth
 				report = string.Format("{0}\n\n{1}", ex.Message, new System.Diagnostics.StackTrace(ex).ToString());
 			}
 
+			// the report is written to disk, so strip the secret keys it may contain
+			report = ScrubSecrets(report);
+
 			try
 			{
 				string dir = Path.Combine(System.Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), WinAuthMain.APPLICATION_NAME, "error-reports");
@@ -95,6 +98,25 @@ namespace WinAuth
 			{
 				dataText.Text = report;
 			}
+		}
+
+		/// <summary>
+		/// Config elements whose content holds the secret key or the encrypted config blob
+		/// </summary>
+		private static readonly Regex SecretElementsPattern = new Regex(@"(<(?:secretdata|data)\b[^>]*>)[^<]*(</(?:secretdata|data)>)", RegexOptions.IgnoreCase | RegexOptions.Singleline);
+
+		/// <summary>
+		/// Replace the contents of secret elements so a saved report cannot leak keys
+		/// </summary>
+		/// <param name="report">diagnostics report</param>
+		/// <returns>report with secret contents redacted</returns>
+		private static string ScrubSecrets(string report)
+		{
+			if (string.IsNullOrEmpty(report) == true)
+			{
+				return report;
+			}
+			return SecretElementsPattern.Replace(report, "$1[redacted]$2");
 		}
 
 		/// <summary>

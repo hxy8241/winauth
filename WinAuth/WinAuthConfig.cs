@@ -125,6 +125,12 @@ namespace WinAuth
     private List<WinAuthAuthenticator> _authenticators = new List<WinAuthAuthenticator>();
 
     /// <summary>
+    /// Raw xml of entries whose authenticator type this build cannot create (e.g. a removed
+    /// authenticator type); kept so they are written back instead of being silently dropped
+    /// </summary>
+    private List<string> _unsupportedAuthenticators = new List<string>();
+
+    /// <summary>
     /// Current authenticator
     /// </summary>
     private WinAuthAuthenticator _authenticator;
@@ -766,6 +772,8 @@ namespace WinAuth
       {
         clone._authenticators.Add(wa.Clone() as WinAuthAuthenticator);
       }
+      // copy the unsupported entries so the clone writes the same config
+      clone._unsupportedAuthenticators = new List<string>(_unsupportedAuthenticators);
       clone.CurrentAuthenticator = (this.CurrentAuthenticator != null ? clone._authenticators[this._authenticators.IndexOf(this.CurrentAuthenticator)] : null);
       return clone;
     }
@@ -1002,6 +1010,14 @@ namespace WinAuth
               break;
 
             case "WinAuthAuthenticator":
+							string authenticatorType = reader.GetAttribute("type");
+							if (WinAuthAuthenticator.IsSupportedType(authenticatorType) == false)
+							{
+								// keep the element verbatim; dropping it would lose the authenticator data
+								_unsupportedAuthenticators.Add(reader.ReadOuterXml());
+								WinAuthMain.LogException(new ApplicationException("Skipped authenticator of unsupported type: " + authenticatorType), true);
+								break;
+							}
 							var wa = new WinAuthAuthenticator();
               changed = wa.ReadXml(reader, password) || changed;
               this.Add(wa);
@@ -1192,6 +1208,7 @@ namespace WinAuth
 						{
 							wa.WriteXmlString(encryptedwriter);
 						}
+						WriteUnsupportedAuthenticators(encryptedwriter);
 						encryptedwriter.WriteEndElement();
 					}
 
@@ -1214,6 +1231,7 @@ namespace WinAuth
 				{
 					wa.WriteXmlString(writer);
 				}
+				WriteUnsupportedAuthenticators(writer);
 			}
 
 			if (includeSettings == true && _settings.Count != 0)
@@ -1230,6 +1248,17 @@ namespace WinAuth
       // end document
       writer.WriteEndDocument();
     }
+
+		/// <summary>
+		/// Write back the entries read from the config that this build cannot create itself
+		/// </summary>
+		private void WriteUnsupportedAuthenticators(XmlWriter writer)
+		{
+			foreach (string rawxml in _unsupportedAuthenticators)
+			{
+				writer.WriteRaw(rawxml);
+			}
+		}
 
     #endregion
 

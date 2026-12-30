@@ -1792,12 +1792,11 @@ namespace WinAuth
 				Rectangle rect = new Rectangle(e.Bounds.X + MARGIN_LEFT, e.Bounds.Y + MARGIN_TOP, ICON_WIDTH, ICON_HEIGHT);
 				if (cliprect.IntersectsWith(rect) == true)
 				{
-					using (var icon = auth.Icon)
+					// the icon bitmap is owned by the shared cache, so it must not be disposed here
+					Bitmap icon = auth.Icon;
+					if (icon != null)
 					{
-						if (icon != null)
-						{
-							e.Graphics.DrawImage(icon, new PointF(e.Bounds.X + MARGIN_LEFT, e.Bounds.Y + MARGIN_TOP));
-						}
+						e.Graphics.DrawImage(icon, new PointF(e.Bounds.X + MARGIN_LEFT, e.Bounds.Y + MARGIN_TOP));
 					}
 				}
 

@@ -559,6 +559,21 @@ namespace WinAuth
       while (clipRetry == true);
     }
 
+    /// <summary>
+    /// Check whether an authenticator type name stored in a config file can be created by this build
+    /// </summary>
+    /// <param name="authenticatorType">type name from the type attribute of the config entry</param>
+    /// <returns>true if the type exists and is a concrete authenticator</returns>
+    public static bool IsSupportedType(string authenticatorType)
+    {
+      if (string.IsNullOrEmpty(authenticatorType) == true)
+      {
+        return false;
+      }
+      Type type = typeof(Authenticator).Assembly.GetType(authenticatorType, false, true);
+      return (type != null && type.IsAbstract == false && typeof(Authenticator).IsAssignableFrom(type) == true);
+    }
+
     public bool ReadXml(XmlReader reader, string password)
     {
       bool changed = false;
@@ -583,7 +598,10 @@ namespace WinAuth
       if (string.IsNullOrEmpty(authenticatorType) == false)
       {
         Type type = typeof(Authenticator).Assembly.GetType(authenticatorType, false, true);
-        this.AuthenticatorData = Activator.CreateInstance(type) as Authenticator;
+        if (type != null)
+        {
+          this.AuthenticatorData = Activator.CreateInstance(type) as Authenticator;
+        }
       }
 
       //string encrypted = reader.GetAttribute("encrypted");
