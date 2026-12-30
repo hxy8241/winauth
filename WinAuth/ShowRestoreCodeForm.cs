@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Copyright (C) 2013 Colin Mackie.
  * This software is distributed under the terms of the GNU General Public License.
  *
@@ -123,7 +123,7 @@ namespace WinAuth
 			catch (Exception ex2)
 			{
 				e.Result = "Oops. An error (" + ex2.Message + ") occured whilst validating your restore code."
-						+ "Please log a ticket at https://github.com/winauth/winauth/issues so we can fix this.";
+						+ "Please try again later; details of the error are recorded in the winauth.log file.";
 			}
 		}
 

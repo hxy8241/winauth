@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Copyright (C) 2013 Colin Mackie.
  * This software is distributed under the terms of the GNU General Public License.
  *
@@ -1052,18 +1052,6 @@ namespace WinAuth
 			menuitem.Click += ContextMenu_Click;
 			this.ContextMenuStrip.Items.Add(menuitem);
 			//
-			menuitem = new ToolStripMenuItem(strings.ShowRevocation + "...");
-			menuitem.Name = "showSteamSecretMenuItem";
-			menuitem.Click += ContextMenu_Click;
-			this.ContextMenuStrip.Items.Add(menuitem);
-			//
-			this.ContextMenuStrip.Items.Add(new ToolStripSeparator { Name = "steamSeperator" });
-			//
-			menuitem = new ToolStripMenuItem(strings.ConfirmTrades + "...");
-			menuitem.Name = "showSteamTradesMenuItem";
-			menuitem.Click += ContextMenu_Click;
-			this.ContextMenuStrip.Items.Add(menuitem);
-			//
 			this.ContextMenuStrip.Items.Add(new ToolStripSeparator());
 			//
 			menuitem = new ToolStripMenuItem(strings.Delete);
@@ -1119,7 +1107,7 @@ namespace WinAuth
 					subitem.Text = icon.Substring(1);
 					//subitem.Name = "iconMenuItem_" + iconindex++;
 					subitem.Tag = parentItem;
-					subitem.Image = new Bitmap(Assembly.GetExecutingAssembly().GetManifestResourceStream("WinAuth.Resources." + iconfile));
+					subitem.Image = WinAuthAuthenticator.GetResourceIcon(iconfile);
 					subitem.ImageAlign = ContentAlignment.MiddleLeft;
 					subitem.ImageScaling = ToolStripItemImageScaling.SizeToFit;
 					//subitem.Click += ContextMenu_Click;
@@ -1132,7 +1120,7 @@ namespace WinAuth
 					subitem.Text = icon;
 					subitem.Name = "iconMenuItem_" + iconindex++;
 					subitem.Tag = iconfile;
-					subitem.Image = new Bitmap(Assembly.GetExecutingAssembly().GetManifestResourceStream("WinAuth.Resources." + iconfile));
+					subitem.Image = WinAuthAuthenticator.GetResourceIcon(iconfile);
 					subitem.ImageAlign = ContentAlignment.MiddleLeft;
 					subitem.ImageScaling = ToolStripItemImageScaling.SizeToFit;
 					subitem.Click += ContextMenu_Click;
@@ -1200,18 +1188,6 @@ namespace WinAuth
 			//
 			menuitem = menu.Items.Cast<ToolStripItem>().Where(i => i.Name == "showTrionSecretMenuItem").FirstOrDefault() as ToolStripMenuItem;
 			menuitem.Visible = (auth.AuthenticatorData is TrionAuthenticator);
-			//
-			menuitem = menu.Items.Cast<ToolStripItem>().Where(i => i.Name == "showSteamSecretMenuItem").FirstOrDefault() as ToolStripMenuItem;
-			menuitem.Visible = (auth.AuthenticatorData is SteamAuthenticator);
-			menuitem.Enabled = (auth.AuthenticatorData is SteamAuthenticator && string.IsNullOrEmpty(((SteamAuthenticator)auth.AuthenticatorData).SteamData) == false);
-			//
-			sepitem = menu.Items.Cast<ToolStripItem>().Where(i => i.Name == "steamSeperator").FirstOrDefault() as ToolStripItem;
-			sepitem.Visible = (auth.AuthenticatorData is SteamAuthenticator);
-			//
-			menuitem = menu.Items.Cast<ToolStripItem>().Where(i => i.Name == "showSteamTradesMenuItem").FirstOrDefault() as ToolStripMenuItem;
-			menuitem.Visible = (auth.AuthenticatorData is SteamAuthenticator);
-			menuitem.Enabled = (auth.AuthenticatorData is SteamAuthenticator && string.IsNullOrEmpty(((SteamAuthenticator)auth.AuthenticatorData).SteamData) == false);
-			//
 			menuitem = menu.Items.Cast<ToolStripItem>().Where(i => i.Name == "autoRefreshMenuItem").FirstOrDefault() as ToolStripMenuItem;
 			menuitem.Visible = !(auth.AuthenticatorData is HOTPAuthenticator);
 			menuitem.CheckState = (auth.AutoRefresh == true ? CheckState.Checked : CheckState.Unchecked);
@@ -1489,79 +1465,6 @@ namespace WinAuth
 					// show the secret key for Trion authenticator				
 					ShowTrionSecretForm form = new ShowTrionSecretForm();
 					form.CurrentAuthenticator = auth;
-					form.ShowDialog(this.Parent as Form);
-				}
-				finally
-				{
-					if (wasprotected == DialogResult.OK)
-					{
-						ProtectAuthenticator(item);
-					}
-				}
-			}
-			else if (menuitem.Name == "showSteamSecretMenuItem")
-			{
-				// check if the authenticator is still protected
-				DialogResult wasprotected = UnprotectAuthenticator(item);
-				if (wasprotected == DialogResult.Cancel)
-				{
-					return;
-				}
-
-				try
-				{
-					if (wasprotected != DialogResult.OK)
-					{
-						// confirm current main password
-						var mainform = this.Parent as WinAuthForm;
-						if ((mainform.Config.PasswordType & Authenticator.PasswordTypes.Explicit) != 0)
-						{
-							bool invalidPassword = false;
-							while (true)
-							{
-								GetPasswordForm checkform = new GetPasswordForm();
-								checkform.InvalidPassword = invalidPassword;
-								var result = checkform.ShowDialog(this);
-								if (result == DialogResult.Cancel)
-								{
-									return;
-								}
-								if (mainform.Config.IsPassword(checkform.Password) == true)
-								{
-									break;
-								}
-								invalidPassword = true;
-							}
-						}
-					}
-
-					// show the secret key for Google authenticator				
-					ShowSteamSecretForm form = new ShowSteamSecretForm();
-					form.CurrentAuthenticator = auth;
-					form.ShowDialog(this.Parent as Form);
-				}
-				finally
-				{
-					if (wasprotected == DialogResult.OK)
-					{
-						ProtectAuthenticator(item);
-					}
-				}
-			}
-			else if (menuitem.Name == "showSteamTradesMenuItem")
-			{
-				// check if the authenticator is still protected
-				DialogResult wasprotected = UnprotectAuthenticator(item);
-				if (wasprotected == DialogResult.Cancel)
-				{
-					return;
-				}
-
-				try
-				{
-					// show the Steam trades dialog
-					ShowSteamTradesForm form = new ShowSteamTradesForm();
-					form.Authenticator = auth;
 					form.ShowDialog(this.Parent as Form);
 				}
 				finally

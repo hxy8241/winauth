@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Copyright (C) 2013 Colin Mackie.
  * This software is distributed under the terms of the GNU General Public License.
  *
@@ -56,15 +56,6 @@ namespace WinAuth
     /// </summary>
     public const string WINAUTHBACKUP_EMAIL = "winauth@gmail.com";
 
-    /// <summary>
-    /// URL to get latest information
-    /// </summary>
-#if BETA
-		public const string WINAUTH_UPDATE_URL = "https://raw.githubusercontent.com/winauth/winauth/master/docs/current-beta-version.xml";
-#else
-    public const string WINAUTH_UPDATE_URL = "https://raw.githubusercontent.com/winauth/winauth/master/docs/current-version.xml";
-#endif
-
 		/// <summary>
 		/// Set of inbuilt icons and authenticator types
 		/// </summary>
@@ -84,8 +75,6 @@ namespace WinAuth
 			{new Tuple<string,string>("World of Warcraft", "WarcraftIcon.png")},
 			{new Tuple<string,string>("Diablo III", "DiabloIcon.png")},
 			{new Tuple<string,string>("s8", string.Empty)},
-			{new Tuple<string,string>("Steam", "SteamAuthenticatorIcon.png")},
-			{new Tuple<string,string>("Steam (Circle)", "SteamIcon.png")},
 			{new Tuple<string,string>("s1", string.Empty)},
 			{new Tuple<string,string>("EA", "EAIcon.png")},
 			{new Tuple<string,string>("EA (White)", "EA2Icon.png")},
@@ -179,7 +168,6 @@ namespace WinAuth
 			new RegisteredAuthenticator {Name="Battle.Net", AuthenticatorType=RegisteredAuthenticator.AuthenticatorTypes.BattleNet, Icon="BattleNetAuthenticatorIcon.png"},
 			new RegisteredAuthenticator {Name="Guild Wars 2", AuthenticatorType=RegisteredAuthenticator.AuthenticatorTypes.GuildWars, Icon="GuildWarsAuthenticatorIcon.png"},
 			new RegisteredAuthenticator {Name="Glyph / Trion", AuthenticatorType=RegisteredAuthenticator.AuthenticatorTypes.Trion, Icon="GlyphIcon.png"},
-			new RegisteredAuthenticator {Name="Steam", AuthenticatorType=RegisteredAuthenticator.AuthenticatorTypes.Steam, Icon="SteamAuthenticatorIcon.png"},
 			new RegisteredAuthenticator {Name="Okta Verify", AuthenticatorType=RegisteredAuthenticator.AuthenticatorTypes.OktaVerify, Icon="OktaVerifyAuthenticatorIcon.png"}
 		};
 
@@ -338,7 +326,7 @@ namespace WinAuth
 			// Fix #226: set to use TLS1.2
 			try
 			{
-				ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls | SecurityProtocolType.Tls11 | SecurityProtocolType.Tls12;
+				ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
 			}
 			catch (Exception)
 			{

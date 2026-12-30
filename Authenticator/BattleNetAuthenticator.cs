@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Copyright (C) 2013 Colin Mackie.
  * This software is distributed under the terms of the GNU General Public License.
  *
@@ -247,6 +247,11 @@ namespace WinAuth
 		}
 
 		/// <summary>
+		/// Warning set when the geo-IP region lookup failed and the region defaulted to US
+		/// </summary>
+		public string GeoLookupWarning { get; private set; }
+
+		/// <summary>
 		/// Enroll the authenticator with the server.
 		/// </summary>
 		public void Enroll()
@@ -263,6 +268,7 @@ namespace WinAuth
 			georequest.Timeout = 10000;
 			// get response
 			string responseString = null;
+			bool detected = false;
 			try
 			{
 				using (HttpWebResponse georesponse = (HttpWebResponse)georequest.GetResponse())
@@ -286,13 +292,18 @@ namespace WinAuth
 					}
 				}
 			}
-			catch (Exception) { }
+			catch (Exception ex)
+			{
+				// remember the failure so the UI can warn instead of silently defaulting to US
+				GeoLookupWarning = "Could not detect your region from your IP address (" + ex.Message + ")";
+			}
 			if (string.IsNullOrEmpty(responseString) == false)
 			{
 				// not worth a full json parser, just regex it
 				Match match = Regex.Match(responseString, ".*\"country\":\"([^\"]*)\".*", RegexOptions.IgnoreCase);
 				if (match.Success == true)
 				{
+					detected = true;
 					// match the correct region
 					country = match.Groups[1].Value.ToUpper();
 
@@ -315,6 +326,11 @@ namespace WinAuth
 				}
 			}
 
+			if (detected == false && string.IsNullOrEmpty(GeoLookupWarning) == true)
+			{
+				GeoLookupWarning = "Could not detect your region from your IP address";
+			}
+
 			// allow override of country for CN using US from app.config
 			System.Configuration.AppSettingsReader config = new System.Configuration.AppSettingsReader();
 			try
@@ -323,6 +339,8 @@ namespace WinAuth
 				if (string.IsNullOrEmpty(configcountry) == false)
 				{
 					country = configcountry;
+					// an explicit override makes the geo warning irrelevant
+					GeoLookupWarning = null;
 				}
 			}
 			catch (InvalidOperationException ) { }
@@ -332,6 +350,8 @@ namespace WinAuth
 				if (string.IsNullOrEmpty(configregion) == false)
 				{
 					region = configregion;
+					// an explicit override makes the geo warning irrelevant
+					GeoLookupWarning = null;
 				}
 			}
 			catch (InvalidOperationException ) {}

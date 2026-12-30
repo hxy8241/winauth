@@ -9,6 +9,8 @@ WinAuth.YubiKey/Release
 WinAuth.YubiKey/x64/Debug
 WinAuth.YubiKey/x64/Release
 Authenticator/Resources
+.refasm/
+WinAuth/obj
 Net*/.vs
 Net*/bin
 Net*/obj

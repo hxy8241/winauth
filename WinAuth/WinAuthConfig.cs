@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Copyright (C) 2013 Colin Mackie.
  * This software is distributed under the terms of the GNU General Public License.
  *
@@ -895,7 +895,13 @@ namespace WinAuth
                   // read the encrypted text from the node
                   string data = reader.ReadElementContentAsString();
 
-									hasher.ComputeHash(Authenticator.StringToByteArray(data));
+									byte[] computedhash = hasher.ComputeHash(Authenticator.StringToByteArray(data));
+
+                  // verify the integrity hash that was written when the config was saved
+                  if (string.IsNullOrEmpty(hash) == false && string.Compare(Authenticator.ByteArrayToString(computedhash), hash, StringComparison.OrdinalIgnoreCase) != 0)
+                  {
+                    throw new ApplicationException("Config data failed its integrity check; the file may be corrupt or tampered with");
+                  }
 #if !NETFX_3
                   hasher.Dispose();
 #endif

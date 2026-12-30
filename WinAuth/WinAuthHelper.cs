@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Copyright (C) 2013 Colin Mackie.
  * This software is distributed under the terms of the GNU General Public License.
  *
@@ -193,47 +193,24 @@ namespace WinAuth
 			}
 
 			bool changed = false;
+
+			// if the file is obviously corrupt, keep it for recovery and switch to the backup
+			var data = File.ReadAllBytes(configFile);
+			if (IsCorruptConfig(data) == true)
+			{
+				TryPreserveCorrupt(configFile, data);
+				TryRestoreBackup(configFile);
+			}
+
 			try
 			{
-				var data = File.ReadAllBytes(configFile);
-				if (data.Length == 0 || data[0] == 0)
-				{
-					// switch to backup
-					if (File.Exists(configFile + ".bak") == true)
-					{
-						data = File.ReadAllBytes(configFile + ".bak");
-						if (data.Length != 0 && data[0] != 0)
-						{
-							File.WriteAllBytes(configFile, data);
-						}
-					}
-				}
-
 				using (FileStream fs = new FileStream(configFile, FileMode.Open, FileAccess.Read))
 				{
 					XmlReader reader = XmlReader.Create(fs);
 					changed = config.ReadXml(reader, password);
 				}
-
-				config.Filename = configFile;
-
-				if (config.Version < WinAuthConfig.CURRENTVERSION)
-				{
-					// set new created values
-					foreach (WinAuthAuthenticator wa in config)
-					{
-						wa.Created = fi.CreationTime;
-					}
-
-					config.Upgraded = true;
-				}
-
-				if (changed == true && config.IsReadOnly == false)
-				{
-					SaveConfig(config);
-				}
 			}
-			catch (EncryptedSecretDataException )
+			catch (EncryptedSecretDataException)
 			{
 				// we require a password
 				throw;
@@ -243,15 +220,99 @@ namespace WinAuth
 				// we require a password
 				throw;
 			}
-			catch (Exception )
+			catch (Exception ex)
 			{
-				throw;
+				// the file cannot be parsed; keep it for recovery and switch to the backup
+				TryPreserveCorrupt(configFile, File.ReadAllBytes(configFile));
+				if (TryRestoreBackup(configFile) == null)
+				{
+					throw new ApplicationException("The config file is corrupt and no usable backup was found", ex);
+				}
+
+				config = new WinAuthConfig();
+				using (FileStream fs = new FileStream(configFile, FileMode.Open, FileAccess.Read))
+				{
+					XmlReader reader = XmlReader.Create(fs);
+					changed = config.ReadXml(reader, password);
+				}
+			}
+
+			config.Filename = configFile;
+
+			if (config.Version < WinAuthConfig.CURRENTVERSION)
+			{
+				// set new created values
+				foreach (WinAuthAuthenticator wa in config)
+				{
+					wa.Created = fi.CreationTime;
+				}
+
+				config.Upgraded = true;
+			}
+
+			if (changed == true && config.IsReadOnly == false)
+			{
+				SaveConfig(config);
 			}
 
 			SaveToRegistry(config);
 
       return config;
     }
+
+		/// <summary>
+		/// Check whether the raw config data looks corrupt instead of a readable XML document
+		/// </summary>
+		private static bool IsCorruptConfig(byte[] data)
+		{
+			if (data == null || data.Length == 0)
+			{
+				return true;
+			}
+			// skip any UTF-8 BOM and leading whitespace, then expect the start of an XML document
+			int i = 0;
+			if (data.Length >= 3 && data[0] == 0xEF && data[1] == 0xBB && data[2] == 0xBF)
+			{
+				i = 3;
+			}
+			while (i < data.Length && (data[i] == 0x20 || data[i] == 0x09 || data[i] == 0x0A || data[i] == 0x0D))
+			{
+				i++;
+			}
+			return (i >= data.Length || data[i] != (byte)'<');
+		}
+
+		/// <summary>
+		/// Keep a copy of corrupt config data for manual recovery
+		/// </summary>
+		private static void TryPreserveCorrupt(string configFile, byte[] data)
+		{
+			try
+			{
+				File.WriteAllBytes(configFile + ".corrupt", data);
+			}
+			catch (Exception)
+			{
+				// best effort only
+			}
+		}
+
+		/// <summary>
+		/// Restore the config file from its backup if the backup is readable
+		/// </summary>
+		private static byte[] TryRestoreBackup(string configFile)
+		{
+			if (File.Exists(configFile + ".bak") == true)
+			{
+				byte[] backup = File.ReadAllBytes(configFile + ".bak");
+				if (IsCorruptConfig(backup) == false)
+				{
+					File.WriteAllBytes(configFile, backup);
+					return backup;
+				}
+			}
+			return null;
+		}
 
 		/// <summary>
 		/// Return any 2.x authenticator entry in the registry
@@ -329,7 +390,13 @@ namespace WinAuth
 						var verify = File.ReadAllBytes(tempfile);
 						if (verify.Length != data.Length || verify.SequenceEqual(data) == false)
 						{
-							throw new ApplicationException("Save config doesn't compare with memory: " + Convert.ToBase64String(data));
+							// do not include the config contents in the error, just enough to diagnose
+							byte[] hash;
+							using (var sha = System.Security.Cryptography.SHA256.Create())
+							{
+								hash = sha.ComputeHash(data);
+							}
+							throw new ApplicationException("Save config doesn't compare with memory: expected " + data.Length + " bytes sha256=" + Convert.ToBase64String(hash) + " but read " + verify.Length + " bytes");
 						}
 
 						// move it to old file
@@ -339,6 +406,9 @@ namespace WinAuth
               File.Move(config.Filename, config.Filename + ".bak");
             }
 						File.Move(tempfile, config.Filename);
+
+            // overwrite the .bak with the just-saved config so no older unprotected content lingers on disk
+            File.Copy(config.Filename, config.Filename + ".bak", true);
 					}
 					catch (UnauthorizedAccessException )
 					{
@@ -429,7 +499,7 @@ namespace WinAuth
       if (enabled == true)
       {
         // get path of exe and minimize flag
-				WriteRegistryValue(RUNKEY + "\\" + WinAuthMain.APPLICATION_NAME, Application.ExecutablePath + " -min");
+				WriteRegistryValue(RUNKEY + "\\" + WinAuthMain.APPLICATION_NAME, "\"" + Application.ExecutablePath + "\" -min");
       }
       else
       {				
@@ -653,15 +723,6 @@ namespace WinAuth
 
 							((BattleNetAuthenticator)auth).Serial = serial;
 
-							issuer = string.Empty;
-						}
-						else if (string.Compare(issuer, "Steam", true) == 0)
-						{
-							auth = new SteamAuthenticator();
-							((SteamAuthenticator)auth).SecretKey = Base32.getInstance().Decode(secret);
-							((SteamAuthenticator)auth).Serial = string.Empty;
-							((SteamAuthenticator)auth).DeviceId = query["deviceid"] ?? string.Empty;
-							((SteamAuthenticator)auth).SteamData = query["data"] ?? string.Empty;
 							issuer = string.Empty;
 						}
 						else if (uri.Host == "hotp")

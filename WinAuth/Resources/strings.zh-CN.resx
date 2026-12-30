@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <root>
 	<!-- 
     Microsoft ResX Schema 
@@ -169,12 +169,6 @@ Do you want to try again?</value>
   </data>
 	<data name="ErrorOccured" xml:space="preserve">
     <value>发生了错误</value>
-  </data>
-	<data name="ErrorReportSubmitted" xml:space="preserve">
-    <value>谢谢。您的错误报告已提交。</value>
-  </data>
-	<data name="ErrorSendingErrorReport" xml:space="preserve">
-    <value>无法发送错误报告</value>
   </data>
 	<data name="FileMustBeZip" xml:space="preserve">
     <value>File must be a zip file</value>
@@ -359,20 +353,17 @@ All other trademarks are the property of their respective owners.</value>
     <value>显示详细信息</value>
   </data>
 	<data name="_ExceptionForm_errorLabel_" xml:space="preserve">
-    <value>An error has occured in WinAuth.
+    <value>WinAuth 中发生了错误。
 
 {0}
 
-Some diagnostic information has been recorded and saved that might help track down issues in WinAuth.
+诊断信息已记录并保存在本机。报告包含您的验证器详情，请妥善保管报告文件。
 
-It would help if you can submit this information so we can investigate the crash and try and fix the issue. This information does include information about your authenticators but is only used by the WinAuth developers solely for the purpose of investigating bugs and error reports. It does not include any personal or identifying information. Any information sent has been encrypted using PGP and cannot be read by anyone else.
+点击“显示详细信息”查看报告，点击“退出”关闭程序。
 </value>
   </data>
 	<data name="_ExceptionForm_quitButton_" xml:space="preserve">
     <value>退出</value>
-  </data>
-	<data name="_ExceptionForm_reportButton_" xml:space="preserve">
-    <value>发送错误报告</value>
   </data>
 	<data name="_GetPasswordForm_" xml:space="preserve">
     <value>输入密码</value>

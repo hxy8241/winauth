@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Copyright (C) 2013 Colin Mackie.
  * This software is distributed under the terms of the GNU General Public License.
  *
@@ -305,25 +305,86 @@ namespace WinAuth
     //	}
     //}
 
+    /// <summary>
+    /// Cache of embedded resource icons so repeated access does not leak GDI handles
+    /// </summary>
+    private static Dictionary<string, Bitmap> _resourceIcons = new Dictionary<string, Bitmap>();
+
+    /// <summary>
+    /// Cache of custom base64 skin icons so repeated access does not leak GDI handles
+    /// </summary>
+    private static Dictionary<string, Bitmap> _customIcons = new Dictionary<string, Bitmap>();
+
+    /// <summary>
+    /// Load an embedded icon resource as a cached, detached Bitmap. Returns null if missing.
+    /// </summary>
+    public static Bitmap GetResourceIcon(string resourcename)
+    {
+      lock (_resourceIcons)
+      {
+        Bitmap icon;
+        if (_resourceIcons.TryGetValue(resourcename, out icon) == false)
+        {
+          using (Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("WinAuth.Resources." + resourcename))
+          {
+            if (stream == null)
+            {
+              return null;
+            }
+            using (Bitmap tmp = new Bitmap(stream))
+            {
+              icon = new Bitmap(tmp);
+            }
+          }
+          _resourceIcons[resourcename] = icon;
+        }
+        return icon;
+      }
+    }
+
+    /// <summary>
+    /// Load a custom base64 skin icon as a cached, detached Bitmap. Returns null if invalid.
+    /// </summary>
+    private static Bitmap GetCustomIcon(string skin)
+    {
+      lock (_customIcons)
+      {
+        Bitmap icon;
+        if (_customIcons.TryGetValue(skin, out icon) == false)
+        {
+          try
+          {
+            byte[] bytes = Convert.FromBase64String(skin.Substring(7));
+            using (MemoryStream ms = new MemoryStream(bytes, 0, bytes.Length))
+            using (Bitmap tmp = new Bitmap(ms))
+            {
+              icon = new Bitmap(tmp);
+            }
+          }
+          catch (Exception)
+          {
+            return null;
+          }
+          _customIcons[skin] = icon;
+        }
+        return icon;
+      }
+    }
+
     public Bitmap Icon
     {
       get
       {
         if (string.IsNullOrEmpty(this.Skin) == false)
         {
-          Stream stream;
           if (this.Skin.StartsWith("base64:") == true)
           {
-            byte[] bytes = Convert.FromBase64String(this.Skin.Substring(7));
-            stream = new MemoryStream(bytes, 0, bytes.Length);
+            return GetCustomIcon(this.Skin);
           }
-          else
+          Bitmap skin = GetResourceIcon(this.Skin);
+          if (skin != null)
           {
-            stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("WinAuth.Resources." + this.Skin);
-          }
-          if (stream != null)
-          {
-            return new Bitmap(stream);
+            return skin;
           }
         }
 
@@ -332,7 +393,7 @@ namespace WinAuth
           return null;
         }
 
-        return new Bitmap(Assembly.GetExecutingAssembly().GetManifestResourceStream("WinAuth.Resources." + AuthenticatorData.GetType().Name + "Icon.png"));
+        return GetResourceIcon(AuthenticatorData.GetType().Name + "Icon.png");
       }
       set
       {
@@ -392,6 +453,50 @@ namespace WinAuth
     }
 
     /// <summary>
+    /// Timer used to clear the clipboard a while after copying a code
+    /// </summary>
+    private static Timer _clipboardClearTimer;
+
+    /// <summary>
+    /// The code currently on the clipboard that should be cleared
+    /// </summary>
+    private static string _clipboardCode;
+
+    /// <summary>
+    /// Clear the copied code from the clipboard after a delay, but only if it is still there
+    /// </summary>
+    private static void ClearClipboardLater(string code)
+    {
+      _clipboardCode = code;
+      if (_clipboardClearTimer == null)
+      {
+        _clipboardClearTimer = new Timer();
+        _clipboardClearTimer.Tick += ClipboardClearTimer_Tick;
+      }
+      _clipboardClearTimer.Stop();
+      _clipboardClearTimer.Interval = 30000;
+      _clipboardClearTimer.Start();
+    }
+
+    private static void ClipboardClearTimer_Tick(object sender, EventArgs e)
+    {
+      _clipboardClearTimer.Stop();
+      try
+      {
+        // only clear if the clipboard still holds the code we copied
+        if (Clipboard.ContainsText() == true && Clipboard.GetText() == _clipboardCode)
+        {
+          Clipboard.Clear();
+        }
+      }
+      catch (Exception)
+      {
+        // the clipboard may be locked by another process; leave it alone
+      }
+      _clipboardCode = null;
+    }
+
+    /// <summary>
     /// Copy the current code to the clipboard
     /// </summary>
     public void CopyCodeToClipboard(Form form, string code = null, bool showError = false)
@@ -438,6 +543,9 @@ namespace WinAuth
           catch (ExternalException)
           {
           }
+
+          // clear the copied code from the clipboard again after a while
+          ClearClipboardLater(code);
         }
 
         if (failed == true && showError == true)
@@ -720,14 +828,6 @@ namespace WinAuth
       if (this.AuthenticatorData is BattleNetAuthenticator)
       {
         extraparams += "&serial=" + HttpUtility.UrlEncode(((BattleNetAuthenticator)this.AuthenticatorData).Serial.Replace("-", ""));
-      }
-      else if (this.AuthenticatorData is SteamAuthenticator)
-      {
-        if (compat == false)
-        {
-          extraparams += "&deviceid=" + HttpUtility.UrlEncode(((SteamAuthenticator)this.AuthenticatorData).DeviceId);
-          extraparams += "&data=" + HttpUtility.UrlEncode(((SteamAuthenticator)this.AuthenticatorData).SteamData);
-        }
       }
       else if (this.AuthenticatorData is HOTPAuthenticator)
       {

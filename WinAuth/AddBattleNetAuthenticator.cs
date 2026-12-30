@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Copyright (C) 2010 Colin Mackie.
  * This software is distributed under the terms of the GNU General Public License.
  *
@@ -350,6 +350,11 @@ namespace WinAuth
 					newSerialNumberField.Text = authenticator.Serial;
 					newLoginCodeField.Text = authenticator.CurrentCode;
 					newRestoreCodeField.Text = authenticator.RestoreCode;
+
+					if (string.IsNullOrEmpty(authenticator.GeoLookupWarning) == false)
+					{
+						WinAuthForm.ErrorDialog(this.Owner, authenticator.GeoLookupWarning + " and defaulted to US." + Environment.NewLine + Environment.NewLine + "If you play on another region (e.g. China), remove this authenticator and set the BattleNetAuthenticator.Region or BattleNetAuthenticator.Country value in WinAuth.exe.config before trying again.");
+					}
 
 					newAuthenticatorProgress.Visible = true;
 					newAuthenticatorTimer.Enabled = true;

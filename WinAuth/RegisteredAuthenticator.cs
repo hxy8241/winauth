@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Copyright (C) 2013 Colin Mackie.
  * This software is distributed under the terms of the GNU General Public License.
  *
@@ -35,7 +35,6 @@ namespace WinAuth
 			Microsoft,
 			RFC6238_TIME,
 			RFC6238_COUNTER,
-			Steam,
 			OktaVerify
 		}
 

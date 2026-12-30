@@ -72,19 +72,29 @@ namespace WinAuth
 
 			this.errorLabel.Text = string.Format(this.errorLabel.Text, (ErrorException != null ? ErrorException.Message : strings.UnknownError));
 
-			// build data
-#if DEBUG
-			dataText.Text = string.Format("{0}\n\n{1}", this.ErrorException.Message, new System.Diagnostics.StackTrace(this.ErrorException).ToString());
-#else
+			// Build the diagnostics report and keep it local; nothing is sent anywhere.
+			string report;
 			try
 			{
-				dataText.Text = WinAuthHelper.PGPEncrypt(BuildDiagnostics(), WinAuthHelper.WINAUTH_PGP_PUBLICKEY);
+				report = BuildDiagnostics();
 			}
 			catch (Exception ex)
 			{
-				dataText.Text = string.Format("{0}\n\n{1}", ex.Message, new System.Diagnostics.StackTrace(ex).ToString());
+				report = string.Format("{0}\n\n{1}", ex.Message, new System.Diagnostics.StackTrace(ex).ToString());
 			}
-#endif
+
+			try
+			{
+				string dir = Path.Combine(System.Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), WinAuthMain.APPLICATION_NAME, "error-reports");
+				Directory.CreateDirectory(dir);
+				string file = Path.Combine(dir, "winauth-error-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".txt");
+				File.WriteAllText(file, report);
+				dataText.Text = "Report saved to: " + file + Environment.NewLine + Environment.NewLine + report;
+			}
+			catch (Exception)
+			{
+				dataText.Text = report;
+			}
 		}
 
 		/// <summary>
@@ -167,14 +177,14 @@ namespace WinAuth
 				if (ErrorException is InvalidEncryptionException)
 				{
 					diag.Append("Plain: " + ((InvalidEncryptionException)ErrorException).Plain).Append(Environment.NewLine);
-					diag.Append("Password: " + ((InvalidEncryptionException)ErrorException).Password).Append(Environment.NewLine);
+					diag.Append("Password: [redacted]").Append(Environment.NewLine);
 					diag.Append("Encrypted: " + ((InvalidEncryptionException)ErrorException).Encrypted).Append(Environment.NewLine);
 					diag.Append("Decrypted: " + ((InvalidEncryptionException)ErrorException).Decrypted).Append(Environment.NewLine);
 				}
 				else if (ErrorException is InvalidSecretDataException)
 				{
 					diag.Append("EncType: " + ((InvalidSecretDataException)ErrorException).EncType).Append(Environment.NewLine);
-					diag.Append("Password: " + ((InvalidSecretDataException)ErrorException).Password).Append(Environment.NewLine);
+					diag.Append("Password: [redacted]").Append(Environment.NewLine);
 					foreach (string data in ((InvalidSecretDataException)ErrorException).Decrypted)
 					{
 						diag.Append("Data: " + data).Append(Environment.NewLine);

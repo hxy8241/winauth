@@ -1,0 +1,33 @@
+<Project>
+  <PropertyGroup>
+    <!-- 项目文件可能自行启用 ResGen 工具模式，这里覆盖为进程内生成（.NET Core MSBuild 无 ResGen.exe 支持） -->
+    <ResGenExecuteAsTool>false</ResGenExecuteAsTool>
+    <!-- .NET Core MSBuild 不支持 ClickOnce 清单生成（MSB4803/MSB4064），本地运行不需要 -->
+    <GenerateManifests>false</GenerateManifests>
+    <SignManifests>false</SignManifests>
+    <BootstrapperEnabled>false</BootstrapperEnabled>
+    <TargetZone></TargetZone>
+    <ResGenTool>C:\Program Files (x86)\Microsoft SDKs\Windows\v10.0A\bin\NETFX 4.8.1 Tools\ResGen.exe</ResGenTool>
+    <ResxPrebuiltDir>$(MSBuildThisFileDirectory)WinAuth\obj\resx-prebuilt\</ResxPrebuiltDir>
+  </PropertyGroup>
+
+  <!-- 含非字符串资源（图标/图片）的 resx 无法由 .NET Core MSBuild 编译（MSB3823），
+       改用全框架 ResGen.exe 预编译为 .resources，再以 LogicalName 嵌入 -->
+  <Target Name="PrebuildResxResources" BeforeTargets="BeforeBuild" Condition="'$(MSBuildProjectName)' == 'WinAuth'">
+    <MakeDir Directories="$(ResxPrebuiltDir)" />
+    <Exec Command="&quot;$(ResGenTool)&quot; /allowUntrustedFiles /useSourcePath &quot;$(MSBuildThisFileDirectory)WinAuth\AddOktaVerifyAuthenticator.resx&quot; &quot;$(ResxPrebuiltDir)WinAuth.AddOktaVerifyAuthenticator.resources&quot;" />
+    <Exec Command="&quot;$(ResGenTool)&quot; /allowUntrustedFiles /useSourcePath &quot;$(MSBuildThisFileDirectory)WinAuth\WinAuthForm.resx&quot; &quot;$(ResxPrebuiltDir)WinAuth.WinAuthForm.resources&quot;" />
+    <Exec Command="&quot;$(ResGenTool)&quot; /allowUntrustedFiles /useSourcePath &quot;$(MSBuildThisFileDirectory)WinAuth\Properties\Resources.resx&quot; &quot;$(ResxPrebuiltDir)WinAuth.Properties.Resources.resources&quot;" />
+  </Target>
+  <!-- .NET Core MSBuild 的 AL 任务参数不兼容（MSB4064），改用全框架 al.exe 生成卫星程序集 -->
+  <Target Name="GenerateSatelliteAssemblies"
+          Inputs="$(MSBuildAllProjects);@(_SatelliteAssemblyResourceInputs);$(IntermediateOutputPath)$(TargetName)$(TargetExt)"
+          Outputs="$(IntermediateOutputPath)%(Culture)\$(TargetName).resources.dll"
+          Condition="'@(_SatelliteAssemblyResourceInputs)' != ''">
+    <MakeDir Directories="@(_SatelliteAssemblyResourceInputs->'$(IntermediateOutputPath)%(Culture)')" />
+    <Exec Command="&quot;C:\Program Files (x86)\Microsoft SDKs\Windows\v10.0A\bin\NETFX 4.8.1 Tools\al.exe&quot; /nologo /culture:%(_SatelliteAssemblyResourceInputs.Culture) /template:&quot;$(IntermediateOutputPath)$(TargetName)$(TargetExt)&quot; /out:&quot;$(IntermediateOutputPath)%(_SatelliteAssemblyResourceInputs.Culture)\$(TargetName).resources.dll&quot; /embed:&quot;%(_SatelliteAssemblyResourceInputs.Identity)&quot;,&quot;%(Filename)%(Extension)&quot;" />
+    <ItemGroup>
+      <FileWrites Include="$(IntermediateOutputPath)%(_SatelliteAssemblyResourceInputs.Culture)\$(TargetName).resources.dll" />
+    </ItemGroup>
+  </Target>
+</Project>

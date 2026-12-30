@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Copyright (C) 2013 Colin Mackie.
  * This software is distributed under the terms of the GNU General Public License.
  *
@@ -72,11 +72,6 @@ namespace WinAuth
 		/// Datetime for when we should save config
 		/// </summary>
 		private DateTime? _saveConfigTime;
-
-		/// <summary>
-		/// Self-updating object
-		/// </summary>
-		private WinAuthUpdater Updater { get; set; }
 
 		/// <summary>
 		/// Flag used to set AutoSizing based on authenticators
@@ -644,20 +639,6 @@ namespace WinAuth
 		{
 			if (m_initOnce == false)
 			{
-#if BETA
-				string betaversion = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.ToString(3);
-				string betaConfirmed = WinAuthHelper.ReadRegistryValue(WINAUTHREGKEY_BETAWARNING, string.Empty) as string; // this.Config.ReadSetting(WINAUTHREGKEY_BETAWARNING, null) as string;
-				if (string.Compare(betaConfirmed, betaversion) != 0)
-				{
-					if (new BetaForm().ShowDialog(this) != DialogResult.OK)
-					{
-						this.Close();
-						return;
-					}
-
-					WinAuthHelper.WriteRegistryValue(WINAUTHREGKEY_BETAWARNING, betaversion);
-				}
-#endif
 
 				// hook into System time change event
 				Microsoft.Win32.SystemEvents.TimeChanged += new EventHandler(SystemEvents_TimeChanged);
@@ -683,29 +664,6 @@ namespace WinAuth
 		/// </summary>
 		private void InitializeForm()
 		{
-			// create the updater and check for update if appropriate
-			if (System.Deployment.Application.ApplicationDeployment.IsNetworkDeployed == false)
-			{
-				Updater = new WinAuthUpdater(this.Config);
-
-				// the very first time, we set it to update each time
-				if (Updater.LastCheck == DateTime.MinValue)
-				{
-					Updater.SetUpdateInterval(new TimeSpan(0, 0, 0));
-				}
-				if (Updater.IsAutoCheck == true)
-				{
-					Version latest = Updater.LastKnownLatestVersion;
-					if (latest != null && latest > Updater.CurrentVersion)
-					{
-						newVersionLink.Text = "New version " + latest + " available";
-						newVersionLink.Visible = true;
-					}
-				}
-				// spin up the autocheck thread and assign callback
-				Updater.AutoCheck(NewVersionAvailable);
-			}
-
 			// set up list
 			loadAuthenticatorList();
 
@@ -733,9 +691,6 @@ namespace WinAuth
 
 			// hook hotkeys
 			HookHotkeys();
-
-			// hook Steam notifications
-			HookSteam();
 
 			// save the position of the list within the form else starting as minimized breaks the size
 			_listoffset = new Rectangle(authenticatorList.Left, authenticatorList.Top, (this.Width - authenticatorList.Width), (this.Height - authenticatorList.Height));
@@ -980,206 +935,6 @@ namespace WinAuth
 				m_hook.KeyPressed += new KeyboardHook.KeyboardHookEventHandler(Hotkey_KeyPressed);
 			}
 		}
-
-#region Steam Notifications
-
-		/// <summary>
-		/// Unhook the Steam notifications
-		/// </summary>
-		public void UnhookSteam()
-		{
-			if (this.Config == null)
-			{
-				return;
-			}
-
-			foreach (var auth in this.Config)
-			{
-				if (auth.AuthenticatorData != null && auth.AuthenticatorData is SteamAuthenticator && ((SteamAuthenticator)auth.AuthenticatorData).Client != null)
-				{
-					var client = ((SteamAuthenticator)auth.AuthenticatorData).GetClient();
-					client.ConfirmationEvent -= SteamClient_ConfirmationEvent;
-					client.ConfirmationErrorEvent -= SteamClient_ConfirmationErrorEvent;
-				}
-			}
-		}
-
-		/// <summary>
-		/// Hook the Steam authenticators for notifications
-		/// </summary>
-		public void HookSteam()
-		{
-			UnhookSteam();
-			if (this.Config == null)
-			{
-				return;
-			}
-
-#if NETFX_4
-			// do async as setting up clients can take time (Task.Factory.StartNew wait for UI so need to use new Thread(...))
-			new Thread(new ThreadStart(() =>
-			{
-				foreach (var auth in this.Config)
-				{
-					if (auth.AuthenticatorData != null && auth.AuthenticatorData is SteamAuthenticator)
-					{
-						var client = ((SteamAuthenticator)auth.AuthenticatorData).GetClient();
-						client.ConfirmationEvent += SteamClient_ConfirmationEvent;
-						client.ConfirmationErrorEvent += SteamClient_ConfirmationErrorEvent;
-					}
-				}
-			})).Start();
-#endif
-#if NETFX_3
-			foreach (var auth in this.Config)
-			{
-				if (auth.AuthenticatorData != null && auth.AuthenticatorData is SteamAuthenticator)
-				{
-					var client = ((SteamAuthenticator)auth.AuthenticatorData).GetClient();
-					client.ConfirmationEvent += SteamClient_ConfirmationEvent;
-					client.ConfirmationErrorEvent += SteamClient_ConfirmationErrorEvent;
-				}
-			}
-#endif
-		}
-
-		/// <summary>
-		/// Display error message from Steam polling
-		/// </summary>
-		/// <param name="sender"></param>
-		/// <param name="message"></param>
-		/// <param name="ex"></param>
-		private void SteamClient_ConfirmationErrorEvent(object sender, string message, SteamClient.PollerAction action, Exception ex)
-		{
-			SteamClient steam = sender as SteamClient;
-			var auth = this.Config.Cast<WinAuthAuthenticator>().Where(a => a.AuthenticatorData is SteamAuthenticator && ((SteamAuthenticator)a.AuthenticatorData).Serial == steam.Authenticator.Serial).FirstOrDefault();
-
-			WinAuthMain.LogException(ex, true);
-
-			if (action != SteamClient.PollerAction.SilentAutoConfirm)
-			{
-				// show the Notification window in the correct context
-				this.Invoke(new ShowNotificationCallback(ShowNotification), new object[] {
-						auth,
-						auth.Name,
-						message,
-						false,
-						0
-					});
-			}
-		}
-
-		/// <summary>
-		/// Delegate for Steam notification
-		/// </summary>
-		/// <param name="auth">current Authenticator</param>
-		/// <param name="title">title of notification</param>
-		/// <param name="message">notification body</param>
-		/// <param name="openOnClick">if can open on click</param>
-		/// <param name="extraHeight">extra height (for errors)</param>
-		public delegate void ShowNotificationCallback(WinAuthAuthenticator auth, string title, string message, bool openOnClick, int extraHeight);
-
-		/// <summary>
-		/// Display a new Notification for a Trading confirmation
-		/// </summary>
-		/// <param name="auth"></param>
-		/// <param name="title"></param>
-		/// <param name="message"></param>
-		/// <param name="extraHeight"></param>
-		public void ShowNotification(WinAuthAuthenticator auth, string title, string message, bool openOnClick, int extraHeight)
-		{
-			var notify = new Notification(title, message, 10000);
-			if (extraHeight != 0)
-			{
-				notify.Height += extraHeight;
-			}
-			notify.Tag = auth;
-			if (openOnClick == true)
-			{
-				notify.OnNotificationClicked += Notify_Click;
-			}
-			notify.Show();
-		}
-
-		/// <summary>
-		/// The Notification window is clicked
-		/// </summary>
-		/// <param name="sender"></param>
-		/// <param name="e"></param>
-		private void Notify_Click(object sender, EventArgs e)
-		{
-			WinAuthAuthenticator auth = ((Notification)sender).Tag as WinAuthAuthenticator;
-
-			// ensure window is front
-			BringToFront();
-			Show();
-			WindowState = FormWindowState.Normal;
-			Activate();
-
-			// show waiting
-			Cursor.Current = Cursors.WaitCursor;
-
-			// open the confirmations
-			var item = authenticatorList.ContextMenuStrip.Items.Cast<ToolStripItem>().Where(i => i.Name == "showSteamTradesMenuItem").FirstOrDefault();
-			authenticatorList.CurrentItem = authenticatorList.Items.Cast<AuthenticatorListitem>().Where(i => i.Authenticator == auth).FirstOrDefault();
-			item.PerformClick();
-		}
-
-		/// <summary>
-		/// Receive a new confirmation event from the SteamClient
-		/// </summary>
-		/// <param name="sender"></param>
-		/// <param name="confirmation"></param>
-		/// <param name="action"></param>
-		private void SteamClient_ConfirmationEvent(object sender, SteamClient.Confirmation confirmation, SteamClient.PollerAction action)
-		{
-			SteamClient steam = sender as SteamClient;
-
-			var auth = this.Config.Cast<WinAuthAuthenticator>().Where(a => a.AuthenticatorData is SteamAuthenticator && ((SteamAuthenticator)a.AuthenticatorData).Serial == steam.Authenticator.Serial).FirstOrDefault();
-
-			string title = null;
-			string message = null;
-			bool openOnClick = false;
-			int extraHeight = 0;
-
-			if (action == SteamClient.PollerAction.AutoConfirm || action == SteamClient.PollerAction.SilentAutoConfirm)
-			{
-				if (steam.ConfirmTrade(confirmation.Id, confirmation.Key, true) == true)
-				{
-					if (action != SteamClient.PollerAction.SilentAutoConfirm)
-					{
-						title = "Confirmed";
-						message = string.Format("<h1>{0}</h1><table width=250 cellspacing=0 cellpadding=0 border=0><tr><td width=40><img src=\"{1}\" /></td><td width=210>{2}<br/>{3}</td></tr></table>", auth.Name, confirmation.Image, confirmation.Details, confirmation.Traded);
-					}
-				}
-				else
-				{
-					title = "Confirmation Failed";
-					message = string.Format("<h1>{0}</h1><table width=250 cellspacing=0 cellpadding=0 border=0><tr><td width=40><img src=\"{1}\" /></td><td width=210>{2}<br/>{3}<br/>Error: {4}</td></tr></table>", auth.Name, confirmation.Image, confirmation.Details, confirmation.Traded, steam.Error ?? "Unknown error");
-					extraHeight += 20;
-				}
-			}
-			else if (confirmation.IsNew == true) // if (action == SteamClient.PollerAction.Notify)
-			{
-				title = "New Confirmation";
-				message = string.Format("<h1>{0}</h1><table width=250 cellspacing=0 cellpadding=0 border=0><tr valign=top><td width=40><img src=\"{1}\" /></td><td width=210>{2}<br/>{3}</td></tr></table>", auth.Name, confirmation.Image, confirmation.Details, confirmation.Traded);
-				openOnClick = true;
-			}
-
-			if (title != null)
-			{
-				// show the Notification window in the correct context
-				this.Invoke(new ShowNotificationCallback(ShowNotification), new object[] {
-					auth,
-					title,
-					message,
-					openOnClick,
-					extraHeight
-				});
-			}
-		}
-
-#endregion
 
 		/// <summary>
 		/// General Windows Message handler
@@ -1549,37 +1304,6 @@ namespace WinAuth
 		}
 
 		/// <summary>
-		/// Callback from the Updater if a newer version is available
-		/// </summary>
-		/// <param name="latest"></param>
-		private void NewVersionAvailable(Version latest)
-			{
-			if (Updater != null && Updater.IsAutoCheck == true && latest != null && latest > Updater.CurrentVersion)
-				{
-				this.Invoke((MethodInvoker)delegate { newVersionLink.Text = "New version " + latest.ToString(3) + " available"; newVersionLink.Visible = true; });
-			}
-			else
-			{
-				this.Invoke((MethodInvoker)delegate { newVersionLink.Visible = false; });
-			}
-		}
-
-		/// <summary>
-		/// Show the Update form and update status if necessary
-		/// </summary>
-		private void ShowUpdaterForm()
-		{
-			UpdateCheckForm form = new UpdateCheckForm();
-			form.Config = this.Config;
-			form.Updater = this.Updater;
-			if (form.ShowDialog(this) == System.Windows.Forms.DialogResult.OK)
-			{
-				NewVersionAvailable(Updater.LastKnownLatestVersion);
-				SaveConfig();
-			}
-		}
-
-		/// <summary>
 		/// Set up the notify icon when the main form is shown
 		/// </summary>
 		/// <param name="sender"></param>
@@ -1640,9 +1364,6 @@ namespace WinAuth
 				} while ((form = form.Owner) != null);
 				return;
 			}
-
-			// remove the Steam hook
-			UnhookSteam();
 
 			// remove the hotkey hook
 			UnhookHotkeys();
@@ -1719,24 +1440,6 @@ namespace WinAuth
 					winauthauthenticator.AutoRefresh = false;
 
 					AddTrionAuthenticator form = new AddTrionAuthenticator();
-					form.Authenticator = winauthauthenticator;
-					added = (form.ShowDialog(this) == System.Windows.Forms.DialogResult.OK);
-				}
-				else if (registeredauth.AuthenticatorType == RegisteredAuthenticator.AuthenticatorTypes.Steam)
-				{
-					// create the authenticator
-					int existing = 0;
-					string name;
-					do
-					{
-						name = "Steam" + (existing != 0 ? " (" + existing + ")" : string.Empty);
-						existing++;
-					} while (authenticatorList.Items.Cast<AuthenticatorListitem>().Where(a => a.Authenticator.Name == name).Count() != 0);
-
-					winauthauthenticator.Name = name;
-					winauthauthenticator.AutoRefresh = false;
-
-					AddSteamAuthenticator form = new AddSteamAuthenticator();
 					form.Authenticator = winauthauthenticator;
 					added = (form.ShowDialog(this) == System.Windows.Forms.DialogResult.OK);
 				}
@@ -2124,19 +1827,6 @@ namespace WinAuth
 		}
 
 		/// <summary>
-		/// If click the new version status link
-		/// </summary>
-		/// <param name="sender"></param>
-		/// <param name="e"></param>
-		private void newVersionLink_Click(object sender, EventArgs e)
-		{
-			if (System.Deployment.Application.ApplicationDeployment.IsNetworkDeployed == false)
-			{
-				ShowUpdaterForm();
-			}
-		}
-
-		/// <summary>
 		/// System time change event. We need to resync any unprotected authenticators
 		/// </summary>
 		/// <param name="sender"></param>
@@ -2212,16 +1902,6 @@ namespace WinAuth
 			menu.Items.Add(menuitem);
 
 			menu.Items.Add(new ToolStripSeparator());
-
-			if (System.Deployment.Application.ApplicationDeployment.IsNetworkDeployed == false)
-			{
-				menuitem = new ToolStripMenuItem(strings.MenuUpdates + "...");
-				menuitem.Name = "aboutUpdatesMenuItem";
-				menuitem.Click += aboutUpdatesMenuItem_Click;
-				menu.Items.Add(menuitem);
-
-				menu.Items.Add(new ToolStripSeparator());
-			}
 
 			menuitem = new ToolStripMenuItem(strings.MenuAbout + "...");
 			menuitem.Name = "aboutOptionsMenuItem";
@@ -2677,16 +2357,6 @@ namespace WinAuth
 			{
 				WinAuthHelper.ExportAuthenticators(this, this.Config, exportform.ExportFile, exportform.Password, exportform.PGPKey);
 			}
-		}
-
-		/// <summary>
-		/// Click the Updates menu item
-		/// </summary>
-		/// <param name="sender"></param>
-		/// <param name="e"></param>
-		private void aboutUpdatesMenuItem_Click(object sender, EventArgs e)
-		{
-			ShowUpdaterForm();
 		}
 
 		/// <summary>

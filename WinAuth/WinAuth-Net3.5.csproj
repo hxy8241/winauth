@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
   <PropertyGroup>
@@ -221,12 +221,6 @@
     <Compile Include="Notification.Designer.cs">
       <DependentUpon>Notification.cs</DependentUpon>
     </Compile>
-    <Compile Include="ShowSteamTradesForm.cs">
-      <SubType>Form</SubType>
-    </Compile>
-    <Compile Include="ShowSteamTradesForm.designer.cs">
-      <DependentUpon>ShowSteamTradesForm.cs</DependentUpon>
-    </Compile>
     <Compile Include="AddTrionAuthenticator.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -234,12 +228,6 @@
       <DependentUpon>AddTrionAuthenticator.cs</DependentUpon>
     </Compile>
     <Compile Include="AuthenticatorListBox.cs" />
-    <Compile Include="BetaForm.cs">
-      <SubType>Form</SubType>
-    </Compile>
-    <Compile Include="BetaForm.designer.cs">
-      <DependentUpon>BetaForm.cs</DependentUpon>
-    </Compile>
     <Compile Include="ChangePasswordForm.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -252,22 +240,10 @@
     <Compile Include="AddAuthenticator.designer.cs">
       <DependentUpon>AddAuthenticator.cs</DependentUpon>
     </Compile>
-    <Compile Include="AddSteamAuthenticator.cs">
-      <SubType>Form</SubType>
-    </Compile>
-    <Compile Include="AddSteamAuthenticator.designer.cs">
-      <DependentUpon>AddSteamAuthenticator.cs</DependentUpon>
-    </Compile>
     <Compile Include="Properties\Resources.Designer.cs">
       <AutoGen>True</AutoGen>
       <DesignTime>True</DesignTime>
       <DependentUpon>Resources.resx</DependentUpon>
-    </Compile>
-    <Compile Include="ShowSteamSecretForm.cs">
-      <SubType>Form</SubType>
-    </Compile>
-    <Compile Include="ShowSteamSecretForm.designer.cs">
-      <DependentUpon>ShowSteamSecretForm.cs</DependentUpon>
     </Compile>
     <Compile Include="GetPGPKeyForm.cs">
       <SubType>Form</SubType>
@@ -363,12 +339,6 @@
     <Compile Include="ShowTrionSecretForm.designer.cs">
       <DependentUpon>ShowTrionSecretForm.cs</DependentUpon>
     </Compile>
-    <Compile Include="UpdateCheckForm.cs">
-      <SubType>Form</SubType>
-    </Compile>
-    <Compile Include="UpdateCheckForm.Designer.cs">
-      <DependentUpon>UpdateCheckForm.cs</DependentUpon>
-    </Compile>
     <Compile Include="WinAPI.cs" />
     <Compile Include="WinAuthAuthenticator.cs" />
     <Compile Include="WinAuthConfig.cs" />
@@ -381,7 +351,6 @@
     <Compile Include="WinAuthMain.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="WinAuthHelper.cs" />
-    <Compile Include="WinAuthUpdater.cs" />
     <EmbeddedResource Include="AboutForm.resx">
       <DependentUpon>AboutForm.cs</DependentUpon>
     </EmbeddedResource>
@@ -403,14 +372,8 @@
     <EmbeddedResource Include="Notification.resx">
       <DependentUpon>Notification.cs</DependentUpon>
     </EmbeddedResource>
-    <EmbeddedResource Include="ShowSteamTradesForm.resx">
-      <DependentUpon>ShowSteamTradesForm.cs</DependentUpon>
-    </EmbeddedResource>
     <EmbeddedResource Include="AddTrionAuthenticator.resx">
       <DependentUpon>AddTrionAuthenticator.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Include="BetaForm.resx">
-      <DependentUpon>BetaForm.cs</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Include="ChangePasswordForm.resx">
       <DependentUpon>ChangePasswordForm.cs</DependentUpon>
@@ -418,14 +381,8 @@
     <EmbeddedResource Include="AddAuthenticator.resx">
       <DependentUpon>AddAuthenticator.cs</DependentUpon>
     </EmbeddedResource>
-    <EmbeddedResource Include="AddSteamAuthenticator.resx">
-      <DependentUpon>AddSteamAuthenticator.cs</DependentUpon>
-    </EmbeddedResource>
     <EmbeddedResource Include="Resources\strings.zh-CN.resx">
       <SubType>Designer</SubType>
-    </EmbeddedResource>
-    <EmbeddedResource Include="ShowSteamSecretForm.resx">
-      <DependentUpon>ShowSteamSecretForm.cs</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Include="GetPGPKeyForm.resx">
       <DependentUpon>GetPGPKeyForm.cs</DependentUpon>
@@ -469,9 +426,6 @@
     </EmbeddedResource>
     <EmbeddedResource Include="ShowTrionSecretForm.resx">
       <DependentUpon>ShowTrionSecretForm.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Include="UpdateCheckForm.resx">
-      <DependentUpon>UpdateCheckForm.cs</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Include="WinAuthForm.resx">
       <DependentUpon>WinAuthForm.cs</DependentUpon>

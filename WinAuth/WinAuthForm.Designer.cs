@@ -1,4 +1,4 @@
-﻿namespace WinAuth
+namespace WinAuth
 {
 	using MetroFramework;
 	using MetroFramework.Forms;
@@ -54,7 +54,6 @@
 			this.passwordField = new MetroFramework.Controls.MetroTextBox();
 			this.introLabel = new MetroFramework.Controls.MetroLabel();
 			this.commandPanel = new MetroFramework.Controls.MetroPanel();
-			this.newVersionLink = new MetroFramework.Controls.MetroLink();
 			this.optionsButton = new MetroFramework.Controls.MetroButton();
 			this.addAuthenticatorButton = new MetroFramework.Controls.MetroButton();
 			this.authenticatorList = new WinAuth.AuthenticatorListBox();
@@ -239,7 +238,6 @@
 			// 
 			// commandPanel
 			// 
-			this.commandPanel.Controls.Add(this.newVersionLink);
 			this.commandPanel.Controls.Add(this.optionsButton);
 			this.commandPanel.Controls.Add(this.addAuthenticatorButton);
 			this.commandPanel.Dock = System.Windows.Forms.DockStyle.Bottom;
@@ -256,17 +254,6 @@
 			this.commandPanel.Visible = false;
 			this.commandPanel.MouseDown += new System.Windows.Forms.MouseEventHandler(this.commandPanel_MouseDown);
 			// 
-			// newVersionLink
-			// 
-			this.newVersionLink.Cursor = System.Windows.Forms.Cursors.Hand;
-			this.newVersionLink.Location = new System.Drawing.Point(90, 10);
-			this.newVersionLink.Name = "newVersionLink";
-			this.newVersionLink.Size = new System.Drawing.Size(225, 23);
-			this.newVersionLink.TabIndex = 2;
-			this.newVersionLink.Text = "New version is available";
-			this.newVersionLink.UseSelectable = true;
-			this.newVersionLink.Visible = false;
-			this.newVersionLink.Click += new System.EventHandler(this.newVersionLink_Click);
 			// 
 			// optionsButton
 			// 
@@ -407,7 +394,6 @@
 		private System.Windows.Forms.Timer passwordTimer;
 		private MetroFramework.Controls.MetroLabel passwordLabel;
 		private System.Windows.Forms.ContextMenuStrip notifyMenu;
-		private MetroFramework.Controls.MetroLink newVersionLink;
 		private System.Windows.Forms.Timer hotkeyTimer;
 		private MetroFramework.Controls.MetroPanel yubiPanel;
 		private System.Windows.Forms.PictureBox yubiImage;

@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Copyright (C) 2011 Colin Mackie.
  * This software is distributed under the terms of the GNU General Public License.
  *
@@ -874,28 +874,40 @@ namespace WinAuth
       // in http://code.google.com/p/winauth/issues/detail?id=2
       // so we switch out to use RNGCryptoServiceProvider instead of Random
 
-      RNGCryptoServiceProvider random = new RNGCryptoServiceProvider();
-
       byte[] randomblock = new byte[length];
 
-      SHA1 sha1 = SHA1.Create();
-      int i = 0;
-      do
+      using (RNGCryptoServiceProvider random = new RNGCryptoServiceProvider())
+      using (SHA1 sha1 = SHA1.Create())
       {
-        byte[] hashBlock = new byte[128];
-        random.GetBytes(hashBlock);
-
-        byte[] key = sha1.ComputeHash(hashBlock, 0, hashBlock.Length);
-        if (key.Length >= randomblock.Length)
+        int i = 0;
+        do
         {
-          Array.Copy(key, 0, randomblock, i, randomblock.Length);
-          break;
-        }
-        Array.Copy(key, 0, randomblock, i, key.Length);
-        i += key.Length;
-      } while (true);
+          byte[] hashBlock = new byte[128];
+          random.GetBytes(hashBlock);
+
+          byte[] key = sha1.ComputeHash(hashBlock, 0, hashBlock.Length);
+          int toCopy = Math.Min(key.Length, randomblock.Length - i);
+          Array.Copy(key, 0, randomblock, i, toCopy);
+          i += toCopy;
+        } while (i < randomblock.Length);
+      }
 
       return randomblock;
+    }
+
+    /// <summary>
+    /// Build a legacy MD5 key from the salt and password bytes.
+    /// </summary>
+    private static byte[] BuildLegacyKey(byte[] saltBytes, byte[] passwordBytes)
+    {
+      byte[] key = new byte[saltBytes.Length + passwordBytes.Length];
+      Array.Copy(saltBytes, key, saltBytes.Length);
+      Array.Copy(passwordBytes, 0, key, saltBytes.Length, passwordBytes.Length);
+      // build out combined key
+      using (MD5 md5 = MD5.Create())
+      {
+        return md5.ComputeHash(key);
+      }
     }
 
     /// <summary>
@@ -1249,9 +1261,11 @@ namespace WinAuth
     /// <returns>hex coded decrypted string</returns>
     public static string Decrypt(string data, string password, bool PBKDF2)
     {
-      byte[] key;
       byte[] saltBytes = Authenticator.StringToByteArray(data.Substring(0, SALT_LENGTH * 2));
 
+      // build the candidate keys; for legacy data the key depends on the machine's ANSI code
+      // page (Encoding.Default), which varies between regional settings, so also try UTF8
+      byte[][] candidateKeys;
       if (PBKDF2 == true)
       {
         // extract the salt from the data
@@ -1263,49 +1277,53 @@ namespace WinAuth
 #else
         Rfc2898DeriveBytes kg = new Rfc2898DeriveBytes(passwordBytes, saltBytes, PBKDF2_ITERATIONS);
 #endif
-        key = kg.GetBytes(PBKDF2_KEYSIZE);
+        candidateKeys = new byte[][] { kg.GetBytes(PBKDF2_KEYSIZE) };
       }
       else
       {
-        // extract the salt from the data
-        byte[] passwordBytes = Encoding.Default.GetBytes(password);
-        key = new byte[saltBytes.Length + passwordBytes.Length];
-        Array.Copy(saltBytes, key, saltBytes.Length);
-        Array.Copy(passwordBytes, 0, key, saltBytes.Length, passwordBytes.Length);
-        // build out combined key
-        MD5 md5 = MD5.Create();
-        key = md5.ComputeHash(key);
+        candidateKeys = new byte[][] {
+          BuildLegacyKey(saltBytes, Encoding.Default.GetBytes(password)),
+          BuildLegacyKey(saltBytes, Encoding.UTF8.GetBytes(password))
+        };
       }
 
       // extract the actual data to be decrypted
       byte[] inBytes = Authenticator.StringToByteArray(data.Substring(SALT_LENGTH * 2));
 
-      // get cipher
-      BufferedBlockCipher cipher = new PaddedBufferedBlockCipher(new BlowfishEngine(), new ISO10126d2Padding());
-      cipher.Init(false, new KeyParameter(key));
-
-      // decrypt the data
-      int osize = cipher.GetOutputSize(inBytes.Length);
-      byte[] outBytes = new byte[osize];
-      try
+      // try each candidate key until one decrypts
+      Exception lastex = null;
+      foreach (byte[] key in candidateKeys)
       {
-        int olen = cipher.ProcessBytes(inBytes, 0, inBytes.Length, outBytes, 0);
-        olen += cipher.DoFinal(outBytes, olen);
-        if (olen < osize)
+        // get cipher
+        BufferedBlockCipher cipher = new PaddedBufferedBlockCipher(new BlowfishEngine(), new ISO10126d2Padding());
+        cipher.Init(false, new KeyParameter(key));
+
+        // decrypt the data
+        int osize = cipher.GetOutputSize(inBytes.Length);
+        byte[] outBytes = new byte[osize];
+        try
         {
-          byte[] t = new byte[olen];
-          Array.Copy(outBytes, 0, t, 0, olen);
-          outBytes = t;
+          int olen = cipher.ProcessBytes(inBytes, 0, inBytes.Length, outBytes, 0);
+          olen += cipher.DoFinal(outBytes, olen);
+          if (olen < osize)
+          {
+            byte[] t = new byte[olen];
+            Array.Copy(outBytes, 0, t, 0, olen);
+            outBytes = t;
+          }
+
+          // return encoded string
+          return Authenticator.ByteArrayToString(outBytes);
+        }
+        catch (Exception ex)
+        {
+          // wrong key (bad password or a legacy code page mismatch) or corrupt data
+          lastex = ex;
         }
       }
-      catch (Exception)
-      {
-        // an exception is due to bad password
-        throw new BadPasswordException();
-      }
 
-      // return encoded string
-      return Authenticator.ByteArrayToString(outBytes);
+      // keep the root cause so error reports show why decryption failed
+      throw new BadPasswordException(lastex != null ? lastex.Message : null, lastex);
     }
 
     /// <summary>

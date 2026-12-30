@@ -65,10 +65,10 @@ namespace WinAuth
 		/// <param name="e"></param>
 		private void ErrorReportForm_Load(object sender, EventArgs e)
 		{
-			// build data
+			// build data and keep it local; nothing is encrypted for or sent to anyone
 			try
 			{
-				dataText.Text = WinAuthHelper.PGPEncrypt(BuildDiagnostics(), WinAuthHelper.WINAUTH_PGP_PUBLICKEY);
+				dataText.Text = BuildDiagnostics();
 			}
 			catch (Exception ex)
 			{
@@ -146,14 +146,14 @@ namespace WinAuth
 				if (ErrorException is InvalidEncryptionException)
 				{
 					diag.Append("Plain: " + ((InvalidEncryptionException)ErrorException).Plain).Append(Environment.NewLine);
-					diag.Append("Password: " + ((InvalidEncryptionException)ErrorException).Password).Append(Environment.NewLine);
+					diag.Append("Password: [redacted]").Append(Environment.NewLine);
 					diag.Append("Encrypted: " + ((InvalidEncryptionException)ErrorException).Encrypted).Append(Environment.NewLine);
 					diag.Append("Decrypted: " + ((InvalidEncryptionException)ErrorException).Decrypted).Append(Environment.NewLine);
 				}
 				else if (ErrorException is InvalidSecretDataException)
 				{
 					diag.Append("EncType: " + ((InvalidSecretDataException)ErrorException).EncType).Append(Environment.NewLine);
-					diag.Append("Password: " + ((InvalidSecretDataException)ErrorException).Password).Append(Environment.NewLine);
+					diag.Append("Password: [redacted]").Append(Environment.NewLine);
 					foreach (string data in ((InvalidSecretDataException)ErrorException).Decrypted)
 					{
 						diag.Append("Data: " + data).Append(Environment.NewLine);
