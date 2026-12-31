@@ -181,6 +181,9 @@ namespace WinAuth
 		[STAThread]
     static void Main()
     {
+			// legacy config key derivation may need the ANSI code page on .NET 10
+			System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
+
 			try
 			{
 				// configure Logger
@@ -297,7 +300,7 @@ namespace WinAuth
 					}
 					if (report.ShowDialog() == DialogResult.Cancel)
 					{
-						Application.Exit();
+						Environment.Exit(1);
 					}
 				}
 			}

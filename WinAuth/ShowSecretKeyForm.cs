@@ -26,6 +26,8 @@ using System.Text.RegularExpressions;
 using System.Windows.Forms;
 
 using ZXing;
+using BarcodeReader = ZXing.Windows.Compatibility.BarcodeReader;
+using BarcodeWriter = ZXing.Windows.Compatibility.BarcodeWriter;
 
 namespace WinAuth
 {

@@ -1294,10 +1294,19 @@ namespace WinAuth
       }
       else
       {
-        candidateKeys = new byte[][] {
-          BuildLegacyKey(saltBytes, Encoding.Default.GetBytes(password)),
-          BuildLegacyKey(saltBytes, Encoding.UTF8.GetBytes(password))
-        };
+        // legacy data derived its key using the machine's ANSI code page (Encoding.Default on
+        // .NET Framework); on .NET 10 Default is UTF8, so also try the ANSI code page explicitly
+        List<byte[]> legacyKeys = new List<byte[]>();
+        legacyKeys.Add(BuildLegacyKey(saltBytes, Encoding.UTF8.GetBytes(password)));
+        try
+        {
+          legacyKeys.Add(BuildLegacyKey(saltBytes, Encoding.GetEncoding(System.Globalization.CultureInfo.CurrentCulture.TextInfo.ANSICodePage).GetBytes(password)));
+        }
+        catch (Exception)
+        {
+          // code page not available; the UTF8 candidate is the only one
+        }
+        candidateKeys = legacyKeys.ToArray();
       }
 
       // extract the actual data to be decrypted

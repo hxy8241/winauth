@@ -1,9 +1,0 @@
-<Project>
-  <PropertyGroup>
-    <!-- .NET Core 版 MSBuild 不能以工具方式运行 ResGen.exe，强制进程内生成字符串资源 -->
-    <ResGenExecuteAsTool>false</ResGenExecuteAsTool>
-    <!-- 本地 .NET Framework 4.5/3.5 引用程序集根（机器未安装对应 targeting pack）。
-         注意：必须在 .props 中设置，.targets 中设置太晚，引用解析会失败。 -->
-    <TargetFrameworkRootPath>$(MSBuildThisFileDirectory).refasm\</TargetFrameworkRootPath>
-  </PropertyGroup>
-</Project>

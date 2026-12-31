@@ -265,10 +265,10 @@ namespace WinAuth
 										}
 										break;
 									case "COPY":
-										if (form.IsHandleCreated == true && form.IsDisposed == false) { form.Invoke(new WinAuthForm.SetClipboardDataDelegate(form.SetClipboardData), new object[] { code }); }
+										try { if (form.IsHandleCreated == true && form.IsDisposed == false) { form.Invoke(new WinAuthForm.SetClipboardDataDelegate(form.SetClipboardData), new object[] { code }); } else { WinAuthMain.LogException(new ApplicationException("hotkey COPY skipped: window not ready"), true); } } catch (Exception ex) { WinAuthMain.LogException(ex, true); }
 										break;
 									case "PASTE":
-										string clipboard = (form.IsHandleCreated == true && form.IsDisposed == false ? form.Invoke(new WinAuthForm.GetClipboardDataDelegate(form.GetClipboardData), new object[] { typeof(string) }) as string : null);
+										string clipboard = null; try { if (form.IsHandleCreated == true && form.IsDisposed == false) { clipboard = form.Invoke(new WinAuthForm.GetClipboardDataDelegate(form.GetClipboardData), new object[] { typeof(string) }) as string; } else { WinAuthMain.LogException(new ApplicationException("hotkey PASTE skipped: window not ready"), true); } } catch (Exception ex) { WinAuthMain.LogException(ex, true); }
 										if (string.IsNullOrEmpty(clipboard) == false)
 										{
 											foreach (char key in clipboard)

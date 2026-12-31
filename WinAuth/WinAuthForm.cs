@@ -266,7 +266,7 @@ namespace WinAuth
 				if (ex is WinAuthInvalidNewerConfigException)
 				{
 					MessageBox.Show(this, ex.Message, WinAuthMain.APPLICATION_TITLE, MessageBoxButtons.OK, MessageBoxIcon.Error);
-					Application.Exit();
+					Environment.Exit(1);
 					return;
 				}
 				else if (ex is EncryptedSecretDataException)
@@ -296,7 +296,7 @@ namespace WinAuth
 					this.passwordErrorLabel.Text = strings.InvalidPassword;
 					this.passwordErrorLabel.Tag = DateTime.Now.AddSeconds(3);
 					// oddity with MetroFrame controls in have to set focus away and back to field to make it stick
-					this.Invoke((MethodInvoker)delegate { this.passwordButton.Focus(); this.passwordField.Focus(); });
+					this.Invoke((System.Windows.Forms.MethodInvoker)delegate { this.passwordButton.Focus(); this.passwordField.Focus(); });
 					this.passwordTimer.Enabled = true;
 					return;
 				}
@@ -314,7 +314,7 @@ namespace WinAuth
 				WinAuthConfig config = configTask.Result.Item1;
 				if (config == null)
 				{
-					Application.Exit();
+					Environment.Exit(1);
 					return;
 				}
 
@@ -974,7 +974,7 @@ namespace WinAuth
 			hotkeyTimer.Enabled = false;
 
 			// invoke the handler method in the correct context
-			data.Form.Invoke((MethodInvoker)delegate { HandleHotkey(data.Authenticator); });
+			data.Form.Invoke((System.Windows.Forms.MethodInvoker)delegate { HandleHotkey(data.Authenticator); });
 		}
 
 		/// <summary>
