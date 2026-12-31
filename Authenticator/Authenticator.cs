@@ -1198,25 +1198,108 @@ namespace WinAuth
     /// <param name="plain">data to encrypt - hex representation of byte array</param>
     /// <param name="password">key to use to encrypt</param>
     /// <returns>hex coded encrypted string</returns>
+    #region AES-GCM layer format (v2)
+
+    /// <summary>
+    /// Hex marker prefix of the v2 layer blobs (ASCII "WAV2ENCR"). The blob stays pure hex so
+    /// the DPAPI layers and the config integrity hash keep working unchanged; a legacy blob
+    /// would need 8 bytes of random salt to start with the same marker (2^-64).
+    /// </summary>
+    private const string V2_MAGIC = "57415632454E4352";
+
+    /// <summary>PBKDF2 iterations for the v2 format; stored in each blob so it can be raised later</summary>
+    private const int V2_ITERATIONS = 600000;
+
+    /// <summary>Sanity cap for the iteration count read from a blob</summary>
+    private const int V2_MAX_ITERATIONS = 10000000;
+
+    /// <summary>
+    /// Check whether a layer blob uses the v2 AES-GCM format
+    /// </summary>
+    private static bool IsV2Blob(string data)
+    {
+      // header is magic(8) + iterations(4) + salt(16) + nonce(12) + tag(16) bytes
+      return (data != null && data.Length >= (8 + 4 + 16 + 12 + 16) * 2 && data.StartsWith(V2_MAGIC, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// Encrypt a hex string with the v2 layer format: AES-256-GCM using a PBKDF2-HMAC-SHA256
+    /// derived key. Output is hex(magic | iterations | salt | nonce | tag | ciphertext).
+    /// </summary>
+    private static string EncryptV2(string plain, byte[] secret)
+    {
+      byte[] salt = new byte[16];
+      byte[] nonce = new byte[12];
+      byte[] tag = new byte[16];
+      RandomNumberGenerator.Fill(salt);
+      RandomNumberGenerator.Fill(nonce);
+
+      byte[] key = Rfc2898DeriveBytes.Pbkdf2(secret, salt, V2_ITERATIONS, HashAlgorithmName.SHA256, 32);
+      byte[] plainBytes = StringToByteArray(plain);
+      byte[] cipher = new byte[plainBytes.Length];
+      using (var aes = new AesGcm(key, tag.Length))
+      {
+        aes.Encrypt(nonce, plainBytes, cipher, tag);
+      }
+
+      byte[] magic = StringToByteArray(V2_MAGIC);
+      byte[] iter = new byte[] { unchecked((byte)(V2_ITERATIONS >> 24)), unchecked((byte)(V2_ITERATIONS >> 16)), unchecked((byte)(V2_ITERATIONS >> 8)), unchecked((byte)V2_ITERATIONS) };
+      byte[] blob = new byte[magic.Length + iter.Length + salt.Length + nonce.Length + tag.Length + cipher.Length];
+      int offset = 0;
+      foreach (byte[] part in new byte[][] { magic, iter, salt, nonce, tag, cipher })
+      {
+        Buffer.BlockCopy(part, 0, blob, offset, part.Length);
+        offset += part.Length;
+      }
+      return ByteArrayToString(blob);
+    }
+
+    /// <summary>
+    /// Decrypt a v2 layer blob with the given secret; throws BadPasswordException when the
+    /// secret is wrong or the data was modified (the GCM tag does not verify).
+    /// </summary>
+    private static string DecryptV2(string data, byte[] secret)
+    {
+      byte[] blob = StringToByteArray(data);
+      uint iter = ((uint)blob[8] << 24) | ((uint)blob[9] << 16) | ((uint)blob[10] << 8) | blob[11];
+      if (iter == 0 || iter > V2_MAX_ITERATIONS)
+      {
+        throw new BadPasswordException("invalid iteration count in encrypted data");
+      }
+
+      byte[] salt = new byte[16];
+      byte[] nonce = new byte[12];
+      byte[] tag = new byte[16];
+      byte[] cipher = new byte[blob.Length - 56];
+      Buffer.BlockCopy(blob, 12, salt, 0, salt.Length);
+      Buffer.BlockCopy(blob, 28, nonce, 0, nonce.Length);
+      Buffer.BlockCopy(blob, 40, tag, 0, tag.Length);
+      Buffer.BlockCopy(blob, 56, cipher, 0, cipher.Length);
+
+      byte[] key = Rfc2898DeriveBytes.Pbkdf2(secret, salt, (int)iter, HashAlgorithmName.SHA256, 32);
+      byte[] plain = new byte[cipher.Length];
+      try
+      {
+        using (var aes = new AesGcm(key, tag.Length))
+        {
+          aes.Decrypt(nonce, cipher, tag, plain);
+        }
+      }
+      catch (CryptographicException ex)
+      {
+        // wrong password or modified data
+        throw new BadPasswordException(ex.Message, ex);
+      }
+      return ByteArrayToString(plain);
+    }
+
+    #endregion
+
     public static string Encrypt(string plain, string password)
     {
-      byte[] passwordBytes = Encoding.UTF8.GetBytes(password);
-
-      // build a new salt
-      byte[] saltbytes = new byte[SALT_LENGTH];
-      RandomNumberGenerator.Fill(saltbytes);
-      string salt = Authenticator.ByteArrayToString(saltbytes);
-
-      // build our PBKDF2 key
-      byte[] key;
-#if NETCF
-			PBKDF2 kg = new PBKDF2(passwordBytes, saltbytes, PBKDF2_ITERATIONS);
-			key = kg.GetBytes(PBKDF2_KEYSIZE);
-#else
-      key = Rfc2898DeriveBytes.Pbkdf2(passwordBytes, saltbytes, PBKDF2_ITERATIONS, HashAlgorithmName.SHA1, PBKDF2_KEYSIZE);
-#endif
-
-      return salt + Encrypt(plain, key);
+      // new data always uses the v2 AES-GCM format; the legacy Blowfish format is only
+      // still decrypted for reading old configs
+      return EncryptV2(plain, Encoding.UTF8.GetBytes(password));
     }
 
     /// <summary>
@@ -1227,13 +1310,7 @@ namespace WinAuth
     /// <returns>hex coded encrypted string</returns>
     public static string Encrypt(string plain, byte[] key)
     {
-      byte[] inBytes = Authenticator.StringToByteArray(plain);
-
-      // encrypt with our own blowfish so that long (256 byte) derived keys keep working
-      byte[] outBytes = BlowfishCipher.Encrypt(inBytes, key);
-
-      // return encoded byte->hex string
-      return Authenticator.ByteArrayToString(outBytes);
+      return EncryptV2(plain, key);
     }
 
     /// <summary>
@@ -1245,6 +1322,12 @@ namespace WinAuth
     /// <returns>hex coded decrypted string</returns>
     public static string Decrypt(string data, string password, bool PBKDF2)
     {
+      // v2 blobs are self-describing; the legacy flag only selects between MD5 and PBKDF2 below
+      if (IsV2Blob(data) == true)
+      {
+        return DecryptV2(data, Encoding.UTF8.GetBytes(password));
+      }
+
       byte[] saltBytes = Authenticator.StringToByteArray(data.Substring(0, SALT_LENGTH * 2));
 
       // build the candidate keys; for legacy data the key depends on the machine's ANSI code
@@ -1314,6 +1397,11 @@ namespace WinAuth
     /// <returns>hex-encoded plain text</returns>
     public static string Decrypt(string data, byte[] key)
     {
+      if (IsV2Blob(data) == true)
+      {
+        return DecryptV2(data, key);
+      }
+
       // the actual data to be decrypted
       byte[] inBytes = Authenticator.StringToByteArray(data);
 
