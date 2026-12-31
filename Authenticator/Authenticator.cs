@@ -1126,9 +1126,11 @@ namespace WinAuth
     public static string EncryptSequence(string data, PasswordTypes passwordType, string password, YubiKey yubi)
     {
       // get hash of original
-      var random = new RNGCryptoServiceProvider();
       byte[] saltbytes = new byte[SALT_LENGTH];
-      random.GetBytes(saltbytes);
+      using (var random = new RNGCryptoServiceProvider())
+      {
+        random.GetBytes(saltbytes);
+      }
       string salt = ByteArrayToString(saltbytes);
 
       string hash;
@@ -1144,8 +1146,10 @@ namespace WinAuth
         if (yubi.YubiData.Length == 0)
         {
           byte[] seed = new byte[SALT_LENGTH];
-          random = new RNGCryptoServiceProvider();
-          random.GetBytes(seed);
+          using (var random = new RNGCryptoServiceProvider())
+          {
+            random.GetBytes(seed);
+          }
 
           // we encrypt the data using the hash of a random string from the YubiKey
           int slot = ((passwordType & PasswordTypes.YubiKeySlot1) != 0 ? 1 : 2);

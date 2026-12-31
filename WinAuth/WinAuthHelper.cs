@@ -217,13 +217,27 @@ namespace WinAuth
 			}
 			catch (BadPasswordException)
 			{
-				// we require a password
+				// we require a password (BadYubiKeyException derives from it)
+				throw;
+			}
+			catch (WinAuthInvalidNewerConfigException)
+			{
+				// written by a newer WinAuth; never replace it with an older backup
 				throw;
 			}
 			catch (Exception ex)
 			{
 				// the file cannot be parsed; keep it for recovery and switch to the backup
-				TryPreserveCorrupt(configFile, File.ReadAllBytes(configFile));
+				byte[] corrupt = null;
+				try
+				{
+					corrupt = File.ReadAllBytes(configFile);
+				}
+				catch (Exception)
+				{
+					// the file may be locked; report the original error instead
+				}
+				TryPreserveCorrupt(configFile, corrupt);
 				if (TryRestoreBackup(configFile) == null)
 				{
 					throw new ApplicationException("The config file is corrupt and no usable backup was found", ex);
@@ -269,11 +283,16 @@ namespace WinAuth
 			{
 				return true;
 			}
-			// skip any UTF-8 BOM and leading whitespace, then expect the start of an XML document
+			// skip any BOM and leading whitespace, then expect the start of an XML document
 			int i = 0;
 			if (data.Length >= 3 && data[0] == 0xEF && data[1] == 0xBB && data[2] == 0xBF)
 			{
 				i = 3;
+			}
+			else if (data.Length >= 2 && ((data[0] == 0xFF && data[1] == 0xFE) || (data[0] == 0xFE && data[1] == 0xFF)))
+			{
+				// UTF-16 config; the first character is at the next byte pair
+				i = 2;
 			}
 			while (i < data.Length && (data[i] == 0x20 || data[i] == 0x09 || data[i] == 0x0A || data[i] == 0x0D))
 			{
@@ -287,6 +306,10 @@ namespace WinAuth
 		/// </summary>
 		private static void TryPreserveCorrupt(string configFile, byte[] data)
 		{
+			if (data == null || data.Length == 0)
+			{
+				return;
+			}
 			try
 			{
 				File.WriteAllBytes(configFile + ".corrupt", data);
@@ -302,14 +325,22 @@ namespace WinAuth
 		/// </summary>
 		private static byte[] TryRestoreBackup(string configFile)
 		{
-			if (File.Exists(configFile + ".bak") == true)
+			try
 			{
-				byte[] backup = File.ReadAllBytes(configFile + ".bak");
-				if (IsCorruptConfig(backup) == false)
+				if (File.Exists(configFile + ".bak") == true)
 				{
-					File.WriteAllBytes(configFile, backup);
-					return backup;
+					byte[] backup = File.ReadAllBytes(configFile + ".bak");
+					if (IsCorruptConfig(backup) == false)
+					{
+						File.WriteAllBytes(configFile, backup);
+						return backup;
+					}
 				}
+			}
+			catch (Exception)
+			{
+				// the config, its backup or their folder may be read only or locked;
+				// leave the original file alone and let the caller report the parse error
 			}
 			return null;
 		}

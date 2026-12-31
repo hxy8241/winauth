@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright (C) 2013 Colin Mackie.
  * This software is distributed under the terms of the GNU General Public License.
  *
@@ -888,31 +888,44 @@ namespace WinAuth
 								this.PasswordType = Authenticator.DecodePasswordTypes(encrypted);
 								if (this.PasswordType != Authenticator.PasswordTypes.None)
 								{
-                  HashAlgorithm hasher;
+                  // the hash is only a corruption check; if the algorithm is unavailable
+                  // (FIPS mode) or missing (pre 3.2), load the config without verifying
+                  HashAlgorithm hasher = null;
 									string hash = reader.GetAttribute("sha1");
-                  if (string.IsNullOrEmpty(hash) == false)
-                  {
-                    hasher = Authenticator.SafeHasher("SHA1");
-                  }
-                  else
+                  string algorithm = "SHA1";
+                  if (string.IsNullOrEmpty(hash) == true)
                   {
                     // old version has md5
                     hash = reader.GetAttribute("md5");
-                    hasher = Authenticator.SafeHasher("MD5");
+                    algorithm = "MD5";
                   }
                   // read the encrypted text from the node
                   string data = reader.ReadElementContentAsString();
 
-									byte[] computedhash = hasher.ComputeHash(Authenticator.StringToByteArray(data));
-
-                  // verify the integrity hash that was written when the config was saved
-                  if (string.IsNullOrEmpty(hash) == false && string.Compare(Authenticator.ByteArrayToString(computedhash), hash, StringComparison.OrdinalIgnoreCase) != 0)
+                  if (string.IsNullOrEmpty(hash) == false)
                   {
-                    throw new ApplicationException("Config data failed its integrity check; the file may be corrupt or tampered with");
+                    try
+                    {
+                      hasher = (algorithm == "MD5" ? (HashAlgorithm)MD5.Create() : SHA1.Create());
+                    }
+                    catch (Exception)
+                    {
+                      hasher = null;
+                    }
                   }
-#if !NETFX_3
-                  hasher.Dispose();
-#endif
+
+                  if (hasher != null)
+                  {
+                    using (hasher)
+                    {
+                      // verify the hash that was written when the config was saved
+                      byte[] computedhash = hasher.ComputeHash(Authenticator.StringToByteArray(data));
+                      if (string.Compare(Authenticator.ByteArrayToString(computedhash), hash, StringComparison.OrdinalIgnoreCase) != 0)
+                      {
+                        throw new ApplicationException("Config data failed its integrity check; the file may be corrupt");
+                      }
+                    }
+                  }
 
                   // decrypt
                   YubiKey yubi = null;
