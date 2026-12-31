@@ -504,9 +504,11 @@ namespace WinAuth
 		private static string GeneralRandomModel()
 		{
 			// seed a new RNG
-			RNGCryptoServiceProvider randomSeedGenerator = new RNGCryptoServiceProvider();
 			byte[] seedBuffer = new byte[4];
-			randomSeedGenerator.GetBytes(seedBuffer);
+			using (RNGCryptoServiceProvider randomSeedGenerator = new RNGCryptoServiceProvider())
+			{
+				randomSeedGenerator.GetBytes(seedBuffer);
+			}
 			Random random = new Random(BitConverter.ToInt32(seedBuffer, 0));
 
 			// create a model string with available characters

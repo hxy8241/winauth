@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Copyright (C) 2013 Colin Mackie.
  * This software is distributed under the terms of the GNU General Public License.
  *
@@ -26,9 +26,7 @@ using System.Linq;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
-#if NETFX_4
 using System.Threading.Tasks;
-#endif
 using System.Windows.Forms;
 using MetroFramework.Controls;
 using WinAuth.Resources;
@@ -194,18 +192,14 @@ namespace WinAuth
 				yubikeyStatusLabel.Text = "Initialising YubiKey...";
 				yubikeyStatusLabel.Visible = true;
 
-#if NETFX_4
 				Task.Factory.StartNew(() =>
 				{
-#endif
 					if (this.Yubikey == null)
 					{
 						this.Yubikey = YubiKey.CreateInstance();
 					}
-#if NETFX_4
 				}).ContinueWith((task) =>
 				{
-#endif
 				if (string.IsNullOrEmpty(this.Yubikey.Info.Error) == false)
 					{
 						yubikeyStatusLabel.Text = this.Yubikey.Info.Error;
@@ -227,9 +221,7 @@ namespace WinAuth
 							(this.Yubikey.Info.Serial != 0 ? " (Serial " + this.Yubikey.Info.Serial + ")" : string.Empty));
 						yubiPanelIntro.Enabled = true;
 					}
-#if NETFX_4
 				}, TaskScheduler.FromCurrentSynchronizationContext());
-#endif
 			}
 			else
 			{
@@ -341,21 +333,23 @@ namespace WinAuth
 			}
 
 			List<string> words = new List<string>();
-			RNGCryptoServiceProvider random = new RNGCryptoServiceProvider();
 			byte[] buffer = new byte[4];
-			for (var i = 0; i < wordCount; i++)
+			using (RNGCryptoServiceProvider random = new RNGCryptoServiceProvider())
 			{
-				random.GetBytes(buffer);
-				int pos = (int)(BitConverter.ToUInt32(buffer, 0) % (uint)_seedWords.Count());
-
-				// check for duplicates
-				var word = _seedWords[pos].ToLower();
-				if (words.IndexOf(word) != -1)
+				for (var i = 0; i < wordCount; i++)
 				{
-					i--;
-					continue;
+					random.GetBytes(buffer);
+					int pos = (int)(BitConverter.ToUInt32(buffer, 0) % (uint)_seedWords.Count());
+
+					// check for duplicates
+					var word = _seedWords[pos].ToLower();
+					if (words.IndexOf(word) != -1)
+					{
+						i--;
+						continue;
+					}
+					words.Add(word);
 				}
-				words.Add(word);
 			}
 
 			return string.Join(" ", words.ToArray());
@@ -423,8 +417,11 @@ namespace WinAuth
 			byte[] bytes = Encoding.UTF8.GetBytes(yubiSecretField.Text.Trim());
 			string salt = "mnemonic";
 			byte[] saltbytes = Encoding.UTF8.GetBytes(salt);
-			Rfc2898DeriveBytes kg = new Rfc2898DeriveBytes(bytes, saltbytes, YUBIKEY_PBKDF2_ITERATIONS);
-			byte[] key = kg.GetBytes(YUBIKEY_PBKDF2_KEYSIZE);
+			byte[] key;
+			using (Rfc2898DeriveBytes kg = new Rfc2898DeriveBytes(bytes, saltbytes, YUBIKEY_PBKDF2_ITERATIONS))
+			{
+				key = kg.GetBytes(YUBIKEY_PBKDF2_KEYSIZE);
+			}
 
 			try
 			{

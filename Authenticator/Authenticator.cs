@@ -1210,18 +1210,24 @@ namespace WinAuth
       byte[] passwordBytes = Encoding.UTF8.GetBytes(password);
 
       // build a new salt
-      RNGCryptoServiceProvider rg = new RNGCryptoServiceProvider();
       byte[] saltbytes = new byte[SALT_LENGTH];
-      rg.GetBytes(saltbytes);
+      using (RNGCryptoServiceProvider rg = new RNGCryptoServiceProvider())
+      {
+        rg.GetBytes(saltbytes);
+      }
       string salt = Authenticator.ByteArrayToString(saltbytes);
 
       // build our PBKDF2 key
+      byte[] key;
 #if NETCF
 			PBKDF2 kg = new PBKDF2(passwordBytes, saltbytes, PBKDF2_ITERATIONS);
+			key = kg.GetBytes(PBKDF2_KEYSIZE);
 #else
-      Rfc2898DeriveBytes kg = new Rfc2898DeriveBytes(passwordBytes, saltbytes, PBKDF2_ITERATIONS);
+      using (Rfc2898DeriveBytes kg = new Rfc2898DeriveBytes(passwordBytes, saltbytes, PBKDF2_ITERATIONS))
+      {
+        key = kg.GetBytes(PBKDF2_KEYSIZE);
+      }
 #endif
-      byte[] key = kg.GetBytes(PBKDF2_KEYSIZE);
 
       return salt + Encrypt(plain, key);
     }
@@ -1278,10 +1284,13 @@ namespace WinAuth
         // build our PBKDF2 key
 #if NETCF
 			PBKDF2 kg = new PBKDF2(passwordBytes, saltbytes, 2000);
+			candidateKeys = new byte[][] { kg.GetBytes(PBKDF2_KEYSIZE) };
 #else
-        Rfc2898DeriveBytes kg = new Rfc2898DeriveBytes(passwordBytes, saltBytes, PBKDF2_ITERATIONS);
+        using (Rfc2898DeriveBytes kg = new Rfc2898DeriveBytes(passwordBytes, saltBytes, PBKDF2_ITERATIONS))
+        {
+          candidateKeys = new byte[][] { kg.GetBytes(PBKDF2_KEYSIZE) };
+        }
 #endif
-        candidateKeys = new byte[][] { kg.GetBytes(PBKDF2_KEYSIZE) };
       }
       else
       {

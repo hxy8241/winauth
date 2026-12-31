@@ -297,7 +297,7 @@ namespace WinAuth
 					}
 					if (report.ShowDialog() == DialogResult.Cancel)
 					{
-						Process.GetCurrentProcess().Kill();
+						Application.Exit();
 					}
 				}
 			}

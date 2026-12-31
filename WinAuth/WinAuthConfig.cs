@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Copyright (C) 2013 Colin Mackie.
  * This software is distributed under the terms of the GNU General Public License.
  *
@@ -1002,7 +1002,7 @@ namespace WinAuth
 
 						case "settings":
 							XmlSerializer serializer = new XmlSerializer(typeof(setting[]), new XmlRootAttribute() { ElementName = "settings" });
-							_settings = ((setting[])serializer.Deserialize(reader)).ToDictionary(e => e.Key, e => e.Value);
+							_settings = ((setting[])serializer.Deserialize(reader)).GroupBy(e => e.Key).ToDictionary(g => g.Key, g => g.Last().Value); // duplicate keys: last value wins
 							break;
 
             // previous setting used as defaults for new
@@ -1052,7 +1052,7 @@ namespace WinAuth
               {
                 waold.Name = "GuildWars 2";
               }
-              else if (waold.AuthenticatorData is GuildWarsAuthenticator)
+              else
               {
                 waold.Name = "Authenticator";
               }

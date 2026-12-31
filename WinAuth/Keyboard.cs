@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Copyright (C) 2013 Colin Mackie.
  * This software is distributed under the terms of the GNU General Public License.
  *
@@ -265,10 +265,10 @@ namespace WinAuth
 										}
 										break;
 									case "COPY":
-										form.Invoke(new WinAuthForm.SetClipboardDataDelegate(form.SetClipboardData), new object[] { code });
+										if (form.IsHandleCreated == true && form.IsDisposed == false) { form.Invoke(new WinAuthForm.SetClipboardDataDelegate(form.SetClipboardData), new object[] { code }); }
 										break;
 									case "PASTE":
-										string clipboard = form.Invoke(new WinAuthForm.GetClipboardDataDelegate(form.GetClipboardData), new object[] { typeof(string) }) as string;
+										string clipboard = (form.IsHandleCreated == true && form.IsDisposed == false ? form.Invoke(new WinAuthForm.GetClipboardDataDelegate(form.GetClipboardData), new object[] { typeof(string) }) as string : null);
 										if (string.IsNullOrEmpty(clipboard) == false)
 										{
 											foreach (char key in clipboard)
