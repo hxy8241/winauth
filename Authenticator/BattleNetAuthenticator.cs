@@ -838,19 +838,11 @@ namespace WinAuth
 		/// <returns>Random model string</returns>
 		private static string GeneralRandomModel()
 		{
-			// seed a new RNG
-			byte[] seedBuffer = new byte[4];
-			using (RNGCryptoServiceProvider randomSeedGenerator = new RNGCryptoServiceProvider())
-			{
-				randomSeedGenerator.GetBytes(seedBuffer);
-			}
-			Random random = new Random(BitConverter.ToInt32(seedBuffer, 0));
-
 			// create a model string with available characters
 			StringBuilder model = new StringBuilder(MODEL_SIZE);
 			for (int i = MODEL_SIZE; i > 0; i--)
 			{
-				model.Append(MODEL_CHARS[random.Next(MODEL_CHARS.Length)]);
+				model.Append(MODEL_CHARS[RandomNumberGenerator.GetInt32(MODEL_CHARS.Length)]);
 			}
 
 			return model.ToString();

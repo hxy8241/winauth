@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright (C) 2013 Colin Mackie.
  * This software is distributed under the terms of the GNU General Public License.
  *
@@ -73,18 +73,16 @@ namespace WinAuth
 			this.errorLabel.Text = string.Format(this.errorLabel.Text, (ErrorException != null ? ErrorException.Message : strings.UnknownError));
 
 			// Build the diagnostics report and keep it local; nothing is sent anywhere.
+			// The helper redacts secret element contents before the report is shown or saved.
 			string report;
 			try
 			{
-				report = BuildDiagnostics();
+				report = WinAuthHelper.BuildDiagnostics(this.Config, ErrorException);
 			}
 			catch (Exception ex)
 			{
 				report = string.Format("{0}\n\n{1}", ex.Message, new System.Diagnostics.StackTrace(ex).ToString());
 			}
-
-			// the report is written to disk, so strip the secret keys it may contain
-			report = ScrubSecrets(report);
 
 			try
 			{
@@ -98,113 +96,6 @@ namespace WinAuth
 			{
 				dataText.Text = report;
 			}
-		}
-
-		/// <summary>
-		/// Config elements whose content holds the secret key or the encrypted config blob
-		/// </summary>
-		private static readonly Regex SecretElementsPattern = new Regex(@"(<(?:secretdata|data)\b[^>]*>)[^<]*(</(?:secretdata|data)>)", RegexOptions.IgnoreCase | RegexOptions.Singleline);
-
-		/// <summary>
-		/// Replace the contents of secret elements so a saved report cannot leak keys
-		/// </summary>
-		/// <param name="report">diagnostics report</param>
-		/// <returns>report with secret contents redacted</returns>
-		private static string ScrubSecrets(string report)
-		{
-			if (string.IsNullOrEmpty(report) == true)
-			{
-				return report;
-			}
-			return SecretElementsPattern.Replace(report, "$1[redacted]$2");
-		}
-
-		/// <summary>
-		/// Build a diagnostics string for the current Config and any exception that had been thrown
-		/// </summary>
-		/// <returns>diagnostics information</returns>
-		private string BuildDiagnostics()
-		{
-			StringBuilder diag = new StringBuilder();
-
-			Version version;
-			if (Version.TryParse(FileVersionInfo.GetVersionInfo(Assembly.GetExecutingAssembly().Location).FileVersion, out version) == true)
-			{
-				diag.Append("Version:" + version.ToString(4));
-			}
-
-			// add winauth log
-			try
-			{
-				string dir = Path.Combine(System.Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), WinAuthMain.APPLICATION_NAME);
-				if (Directory.Exists(dir) == true)
-				{
-					string winauthlog = Path.Combine(dir, "winauth.log");
-					if (File.Exists(winauthlog) == true)
-					{
-						diag.Append("--WINAUTH.LOG--").Append(Environment.NewLine);
-						diag.Append(File.ReadAllText(winauthlog)).Append(Environment.NewLine).Append(Environment.NewLine);
-					}
-
-					// add authenticator.xml
-					foreach (string file in Directory.GetFiles(dir, "*.xml"))
-					{
-						diag.Append("--" + file + "--").Append(Environment.NewLine);
-						diag.Append(File.ReadAllText(file)).Append(Environment.NewLine).Append(Environment.NewLine);
-					}
-				}
-			}
-			catch (Exception) { }
-
-			// add the current config
-			if (this.Config != null)
-			{
-				using (var ms = new MemoryStream())
-				{
-					XmlWriterSettings settings = new XmlWriterSettings();
-					settings.Indent = true;
-					using (var xml = XmlWriter.Create(ms, settings))
-					{
-						this.Config.WriteXmlString(xml);
-					}
-
-					ms.Position = 0;
-
-					diag.Append("-- Config --").Append(Environment.NewLine);
-					diag.Append(new StreamReader(ms).ReadToEnd()).Append(Environment.NewLine).Append(Environment.NewLine);
-				}
-			}
-
-			// add the exception
-			if (ErrorException != null)
-			{
-				diag.Append("--EXCEPTION--").Append(Environment.NewLine);
-
-				Exception ex = ErrorException;
-				while (ex != null)
-				{
-					diag.Append("Stack: ").Append(ex.Message).Append(Environment.NewLine).Append(new System.Diagnostics.StackTrace(ex).ToString()).Append(Environment.NewLine);
-					ex = ex.InnerException;
-				}
-				if (ErrorException is InvalidEncryptionException)
-				{
-					diag.Append("Plain: " + ((InvalidEncryptionException)ErrorException).Plain).Append(Environment.NewLine);
-					diag.Append("Password: [redacted]").Append(Environment.NewLine);
-					diag.Append("Encrypted: " + ((InvalidEncryptionException)ErrorException).Encrypted).Append(Environment.NewLine);
-					diag.Append("Decrypted: " + ((InvalidEncryptionException)ErrorException).Decrypted).Append(Environment.NewLine);
-				}
-				else if (ErrorException is InvalidSecretDataException)
-				{
-					diag.Append("EncType: " + ((InvalidSecretDataException)ErrorException).EncType).Append(Environment.NewLine);
-					diag.Append("Password: [redacted]").Append(Environment.NewLine);
-					foreach (string data in ((InvalidSecretDataException)ErrorException).Decrypted)
-					{
-						diag.Append("Data: " + data).Append(Environment.NewLine);
-					}
-				}
-			}
-
-			return diag.ToString();
 		}
 
 		/// <summary>

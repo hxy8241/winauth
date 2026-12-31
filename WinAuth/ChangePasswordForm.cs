@@ -333,23 +333,18 @@ namespace WinAuth
 			}
 
 			List<string> words = new List<string>();
-			byte[] buffer = new byte[4];
-			using (RNGCryptoServiceProvider random = new RNGCryptoServiceProvider())
+			for (var i = 0; i < wordCount; i++)
 			{
-				for (var i = 0; i < wordCount; i++)
-				{
-					random.GetBytes(buffer);
-					int pos = (int)(BitConverter.ToUInt32(buffer, 0) % (uint)_seedWords.Count());
+				int pos = RandomNumberGenerator.GetInt32(_seedWords.Count);
 
-					// check for duplicates
-					var word = _seedWords[pos].ToLower();
-					if (words.IndexOf(word) != -1)
-					{
-						i--;
-						continue;
-					}
-					words.Add(word);
+				// check for duplicates
+				var word = _seedWords[pos].ToLower();
+				if (words.IndexOf(word) != -1)
+				{
+					i--;
+					continue;
 				}
+				words.Add(word);
 			}
 
 			return string.Join(" ", words.ToArray());
@@ -417,11 +412,7 @@ namespace WinAuth
 			byte[] bytes = Encoding.UTF8.GetBytes(yubiSecretField.Text.Trim());
 			string salt = "mnemonic";
 			byte[] saltbytes = Encoding.UTF8.GetBytes(salt);
-			byte[] key;
-			using (Rfc2898DeriveBytes kg = new Rfc2898DeriveBytes(bytes, saltbytes, YUBIKEY_PBKDF2_ITERATIONS))
-			{
-				key = kg.GetBytes(YUBIKEY_PBKDF2_KEYSIZE);
-			}
+			byte[] key = Rfc2898DeriveBytes.Pbkdf2(bytes, saltbytes, YUBIKEY_PBKDF2_ITERATIONS, HashAlgorithmName.SHA1, YUBIKEY_PBKDF2_KEYSIZE);
 
 			try
 			{

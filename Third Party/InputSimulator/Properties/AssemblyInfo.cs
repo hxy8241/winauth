@@ -34,3 +34,4 @@ using System.Runtime.InteropServices;
 // [assembly: AssemblyVersion("1.0.*")]
 [assembly: AssemblyVersion("0.1.0.4")]
 [assembly: AssemblyFileVersion("0.1.0.4")]
+[assembly: System.Runtime.Versioning.SupportedOSPlatform("windows10.0.17763.0")]

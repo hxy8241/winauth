@@ -36,3 +36,4 @@ using System.Resources;
 [assembly: AssemblyVersion("3.6.2.31")]
 [assembly: AssemblyFileVersion("3.6.2.31")]
 [assembly: NeutralResourcesLanguageAttribute("")]
+[assembly: System.Runtime.Versioning.SupportedOSPlatform("windows10.0.17763.0")]

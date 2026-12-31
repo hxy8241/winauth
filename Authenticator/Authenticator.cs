@@ -872,18 +872,17 @@ namespace WinAuth
       // There is a MITM vulnerability from using the standard Random call
       // see https://docs.google.com/document/edit?id=1pf-YCgUnxR4duE8tr-xulE3rJ1Hw-Bm5aMk5tNOGU3E&hl=en
       // in http://code.google.com/p/winauth/issues/detail?id=2
-      // so we switch out to use RNGCryptoServiceProvider instead of Random
+      // so we switch out to use a cryptographic RNG instead of Random
 
       byte[] randomblock = new byte[length];
 
-      using (RNGCryptoServiceProvider random = new RNGCryptoServiceProvider())
       using (SHA1 sha1 = SHA1.Create())
       {
         int i = 0;
         do
         {
           byte[] hashBlock = new byte[128];
-          random.GetBytes(hashBlock);
+          RandomNumberGenerator.Fill(hashBlock);
 
           byte[] key = sha1.ComputeHash(hashBlock, 0, hashBlock.Length);
           int toCopy = Math.Min(key.Length, randomblock.Length - i);
@@ -1127,10 +1126,7 @@ namespace WinAuth
     {
       // get hash of original
       byte[] saltbytes = new byte[SALT_LENGTH];
-      using (var random = new RNGCryptoServiceProvider())
-      {
-        random.GetBytes(saltbytes);
-      }
+      RandomNumberGenerator.Fill(saltbytes);
       string salt = ByteArrayToString(saltbytes);
 
       string hash;
@@ -1146,10 +1142,7 @@ namespace WinAuth
         if (yubi.YubiData.Length == 0)
         {
           byte[] seed = new byte[SALT_LENGTH];
-          using (var random = new RNGCryptoServiceProvider())
-          {
-            random.GetBytes(seed);
-          }
+          RandomNumberGenerator.Fill(seed);
 
           // we encrypt the data using the hash of a random string from the YubiKey
           int slot = ((passwordType & PasswordTypes.YubiKeySlot1) != 0 ? 1 : 2);
@@ -1211,10 +1204,7 @@ namespace WinAuth
 
       // build a new salt
       byte[] saltbytes = new byte[SALT_LENGTH];
-      using (RNGCryptoServiceProvider rg = new RNGCryptoServiceProvider())
-      {
-        rg.GetBytes(saltbytes);
-      }
+      RandomNumberGenerator.Fill(saltbytes);
       string salt = Authenticator.ByteArrayToString(saltbytes);
 
       // build our PBKDF2 key
@@ -1223,10 +1213,7 @@ namespace WinAuth
 			PBKDF2 kg = new PBKDF2(passwordBytes, saltbytes, PBKDF2_ITERATIONS);
 			key = kg.GetBytes(PBKDF2_KEYSIZE);
 #else
-      using (Rfc2898DeriveBytes kg = new Rfc2898DeriveBytes(passwordBytes, saltbytes, PBKDF2_ITERATIONS))
-      {
-        key = kg.GetBytes(PBKDF2_KEYSIZE);
-      }
+      key = Rfc2898DeriveBytes.Pbkdf2(passwordBytes, saltbytes, PBKDF2_ITERATIONS, HashAlgorithmName.SHA1, PBKDF2_KEYSIZE);
 #endif
 
       return salt + Encrypt(plain, key);
@@ -1286,10 +1273,7 @@ namespace WinAuth
 			PBKDF2 kg = new PBKDF2(passwordBytes, saltbytes, 2000);
 			candidateKeys = new byte[][] { kg.GetBytes(PBKDF2_KEYSIZE) };
 #else
-        using (Rfc2898DeriveBytes kg = new Rfc2898DeriveBytes(passwordBytes, saltBytes, PBKDF2_ITERATIONS))
-        {
-          candidateKeys = new byte[][] { kg.GetBytes(PBKDF2_KEYSIZE) };
-        }
+        candidateKeys = new byte[][] { Rfc2898DeriveBytes.Pbkdf2(passwordBytes, saltBytes, PBKDF2_ITERATIONS, HashAlgorithmName.SHA1, PBKDF2_KEYSIZE) };
 #endif
       }
       else

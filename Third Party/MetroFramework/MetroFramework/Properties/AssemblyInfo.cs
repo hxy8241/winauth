@@ -43,6 +43,7 @@ using System.Security;
 
 [assembly: InternalsVisibleTo(MetroFramework.AssemblyRef.MetroFrameworkDesignIVT)]
 [assembly: InternalsVisibleTo(MetroFramework.AssemblyRef.MetroFrameworkFontsIVT)]
+[assembly: System.Runtime.Versioning.SupportedOSPlatform("windows10.0.17763.0")]
 
 internal static class MetroFrameworkAssembly
 {
