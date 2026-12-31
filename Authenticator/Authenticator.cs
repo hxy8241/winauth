@@ -60,6 +60,11 @@ namespace WinAuth
     private const int SALT_LENGTH = 8;
 
     /// <summary>
+    /// Number of bytes in the SHA256 hash that prefixes an encrypted sequence
+    /// </summary>
+    private const int HASH_LENGTH = 32;
+
+    /// <summary>
     /// Number of iterations in PBKDF2 key generation
     /// </summary>
     private const int PBKDF2_ITERATIONS = 2000;
@@ -1294,6 +1299,27 @@ namespace WinAuth
     }
 
     #endregion
+
+    /// <summary>
+    /// Whether an encrypted sequence still uses the legacy Blowfish layer, ie it was written
+    /// before the AES-GCM format and is rewritten the next time the config is saved
+    /// </summary>
+    /// <param name="data">encrypted sequence as stored in the config</param>
+    /// <returns>true if the payload uses the legacy layer</returns>
+    public static bool IsLegacySequence(string data)
+    {
+      // the sequence is header + salt + SHA256 hash + payload, all hex encoded
+      int offset = ENCRYPTION_HEADER.Length + SALT_LENGTH * 2 + HASH_LENGTH * 2;
+      if (string.IsNullOrEmpty(data) == true || data.Length <= offset)
+      {
+        return false;
+      }
+      if (data.StartsWith(ENCRYPTION_HEADER, StringComparison.OrdinalIgnoreCase) == false)
+      {
+        return false;
+      }
+      return IsV2Blob(data.Substring(offset)) == false;
+    }
 
     public static string Encrypt(string plain, string password)
     {

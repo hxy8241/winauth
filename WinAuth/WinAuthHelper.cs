@@ -268,11 +268,61 @@ namespace WinAuth
 			{
 				SaveConfig(config);
 			}
+			else if (config.IsReadOnly == false && IsLegacyEncryptedConfig(configFile) == true)
+			{
+				// the file still uses the legacy Blowfish layer; rewrite it in the AES-GCM
+				// format now that the password has been supplied
+				try
+				{
+					SaveConfig(config);
+				}
+				catch (Exception ex)
+				{
+					// best effort: the config stays usable in its legacy format
+					WinAuthMain.LogException(ex, true);
+				}
+			}
 
 			SaveToRegistry(config);
 
       return config;
     }
+
+		/// <summary>
+		/// Check whether the config file still stores its secrets with the legacy Blowfish layer
+		/// </summary>
+		/// <param name="configFile">filename of the config</param>
+		/// <returns>true if the file should be rewritten in the AES-GCM format</returns>
+		private static bool IsLegacyEncryptedConfig(string configFile)
+		{
+			try
+			{
+				XmlDocument doc = new XmlDocument();
+				doc.Load(configFile);
+
+				XmlElement dataElement = doc.SelectSingleNode("//data") as XmlElement;
+				if (dataElement == null)
+				{
+					return false;
+				}
+
+				// only password protected configs are rewritten automatically; a YubiKey
+				// protected config would need a challenge response just to be saved
+				Authenticator.PasswordTypes types = Authenticator.DecodePasswordTypes(dataElement.GetAttribute("encrypted"));
+				if ((types & Authenticator.PasswordTypes.Explicit) == 0
+					|| (types & (Authenticator.PasswordTypes.YubiKeySlot1 | Authenticator.PasswordTypes.YubiKeySlot2)) != 0)
+				{
+					return false;
+				}
+
+				return Authenticator.IsLegacySequence(dataElement.InnerText.Trim());
+			}
+			catch (Exception)
+			{
+				// unreadable file; the normal load path reports it
+				return false;
+			}
+		}
 
 		/// <summary>
 		/// Check whether the raw config data looks corrupt instead of a readable XML document
