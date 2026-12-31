@@ -1229,21 +1229,8 @@ namespace WinAuth
     {
       byte[] inBytes = Authenticator.StringToByteArray(plain);
 
-      // get our cipher
-      BufferedBlockCipher cipher = new PaddedBufferedBlockCipher(new BlowfishEngine(), new ISO10126d2Padding());
-      cipher.Init(true, new KeyParameter(key));
-
-      // encrypt data
-      int osize = cipher.GetOutputSize(inBytes.Length);
-      byte[] outBytes = new byte[osize];
-      int olen = cipher.ProcessBytes(inBytes, 0, inBytes.Length, outBytes, 0);
-      olen += cipher.DoFinal(outBytes, olen);
-      if (olen < osize)
-      {
-        byte[] t = new byte[olen];
-        Array.Copy(outBytes, 0, t, 0, olen);
-        outBytes = t;
-      }
+      // encrypt with our own blowfish so that long (256 byte) derived keys keep working
+      byte[] outBytes = BlowfishCipher.Encrypt(inBytes, key);
 
       // return encoded byte->hex string
       return Authenticator.ByteArrayToString(outBytes);
@@ -1300,23 +1287,10 @@ namespace WinAuth
       Exception lastex = null;
       foreach (byte[] key in candidateKeys)
       {
-        // get cipher
-        BufferedBlockCipher cipher = new PaddedBufferedBlockCipher(new BlowfishEngine(), new ISO10126d2Padding());
-        cipher.Init(false, new KeyParameter(key));
-
         // decrypt the data
-        int osize = cipher.GetOutputSize(inBytes.Length);
-        byte[] outBytes = new byte[osize];
         try
         {
-          int olen = cipher.ProcessBytes(inBytes, 0, inBytes.Length, outBytes, 0);
-          olen += cipher.DoFinal(outBytes, olen);
-          if (olen < osize)
-          {
-            byte[] t = new byte[olen];
-            Array.Copy(outBytes, 0, t, 0, olen);
-            outBytes = t;
-          }
+          byte[] outBytes = BlowfishCipher.Decrypt(inBytes, key);
 
           // return encoded string
           return Authenticator.ByteArrayToString(outBytes);
@@ -1343,23 +1317,10 @@ namespace WinAuth
       // the actual data to be decrypted
       byte[] inBytes = Authenticator.StringToByteArray(data);
 
-      // get cipher
-      BufferedBlockCipher cipher = new PaddedBufferedBlockCipher(new BlowfishEngine(), new ISO10126d2Padding());
-      cipher.Init(false, new KeyParameter(key));
-
-      // decrypt the data
-      int osize = cipher.GetOutputSize(inBytes.Length);
-      byte[] outBytes = new byte[osize];
+      byte[] outBytes;
       try
       {
-        int olen = cipher.ProcessBytes(inBytes, 0, inBytes.Length, outBytes, 0);
-        olen += cipher.DoFinal(outBytes, olen);
-        if (olen < osize)
-        {
-          byte[] t = new byte[olen];
-          Array.Copy(outBytes, 0, t, 0, olen);
-          outBytes = t;
-        }
+        outBytes = BlowfishCipher.Decrypt(inBytes, key);
       }
       catch (Exception)
       {
