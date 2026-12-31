@@ -348,7 +348,7 @@ namespace WinAuth
 		/// <summary>
 		/// Config elements whose content holds the secret key or the encrypted config blob
 		/// </summary>
-		private static readonly Regex SecretElementsPattern = new Regex(@"(<(?:secretdata|data)\b[^>]*>)[^<]*(</(?:secretdata|data)>)", RegexOptions.IgnoreCase | RegexOptions.Singleline);
+		private static readonly Regex SecretElementsPattern = new Regex(@"(<(?:secretdata|data|script)\b[^>]*>)[^<]*(</(?:secretdata|data|script)>)", RegexOptions.IgnoreCase | RegexOptions.Singleline);
 
 		/// <summary>
 		/// Build the diagnostics report used by the error and diagnostics dialogs. The report is
@@ -449,10 +449,10 @@ namespace WinAuth
 
 				if (error is InvalidEncryptionException)
 				{
-					diag.Append("Plain: " + ((InvalidEncryptionException)error).Plain).Append(Environment.NewLine);
+					diag.Append("Plain: [redacted]").Append(Environment.NewLine);
 					diag.Append("Password: [redacted]").Append(Environment.NewLine);
 					diag.Append("Encrypted: " + ((InvalidEncryptionException)error).Encrypted).Append(Environment.NewLine);
-					diag.Append("Decrypted: " + ((InvalidEncryptionException)error).Decrypted).Append(Environment.NewLine);
+					diag.Append("Decrypted: [redacted]").Append(Environment.NewLine);
 				}
 				else if (error is InvalidSecretDataException)
 				{
@@ -460,7 +460,7 @@ namespace WinAuth
 					diag.Append("Password: [redacted]").Append(Environment.NewLine);
 					foreach (string data in ((InvalidSecretDataException)error).Decrypted)
 					{
-						diag.Append("Data: " + data).Append(Environment.NewLine);
+						diag.Append("Data: [redacted]").Append(Environment.NewLine);
 					}
 				}
 			}
