@@ -416,7 +416,7 @@ namespace WinAuth
 			try
 			{
 				Version version;
-				if (Version.TryParse(FileVersionInfo.GetVersionInfo(Assembly.GetExecutingAssembly().Location).FileVersion, out version) == true)
+				if (Version.TryParse(FileVersionInfo.GetVersionInfo(Environment.ProcessPath).FileVersion, out version) == true)
 				{
 					diag.Append("Version:" + version.ToString(4)).Append(Environment.NewLine);
 				}

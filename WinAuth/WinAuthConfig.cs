@@ -430,7 +430,7 @@ namespace WinAuth
 			get
 			{
 				return (string.IsNullOrEmpty(this.Filename) == false
-					&& string.Compare(Path.GetDirectoryName(this.Filename), Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), true) == 0);
+					&& string.Compare(Path.GetDirectoryName(this.Filename), Path.GetDirectoryName(Environment.ProcessPath), true) == 0);
 			}
 		}
 

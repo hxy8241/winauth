@@ -8,6 +8,9 @@
     <AssemblyName>WinAuth</AssemblyName>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <ApplicationManifest>Properties\app.manifest</ApplicationManifest>
+    <ApplicationIcon>winauth.ico</ApplicationIcon>
+    <!-- ship as a single exe (framework dependent, like the old ILMerge builds) -->
+    <PublishSingleFile>true</PublishSingleFile>
     <DefineConstants>$(DefineConstants);NETFX_45;NETFX_451;NETFX_45;NETFX_40;NETFX_35;NETFX_30</DefineConstants>
     <NoWarn>$(NoWarn);SYSLIB0021;SYSLIB0022;SYSLIB0023;NU1701;WFO1000</NoWarn>
     <!-- HtmlRenderer.WinForms is a net45 package; it only uses WinForms/GDI+ which exist on .NET 10 -->
